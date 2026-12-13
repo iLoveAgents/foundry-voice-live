@@ -4,7 +4,7 @@ import { AUDIO_PLAYBACK_PROCESSOR_CODE } from './playbackWorklet';
 
 const sourceRate = 24000;
 
-type PlaybackEvent = ArrayBufferLike | 'end' | null;
+type PlaybackEvent = ArrayBufferLike | number | 'end' | null;
 
 function worklet(outputRate: number): {
   push: (data: PlaybackEvent) => void;
@@ -17,10 +17,11 @@ function worklet(outputRate: number): {
   type ProcessorConstructor = new (options: AudioWorkletNodeOptions) => Processor;
   let Ctor: ProcessorConstructor | undefined;
   class WorkletBase {
-    port = {};
+    port = { postMessage: () => undefined };
   }
   runInNewContext(AUDIO_PLAYBACK_PROCESSOR_CODE, {
     sampleRate: outputRate,
+    currentFrame: 0,
     AudioWorkletProcessor: WorkletBase,
     registerProcessor: (_: string, register: ProcessorConstructor) => {
       Ctor = register;
@@ -72,30 +73,63 @@ describe('streaming PCM worklet', () => {
     const firstLength = Math.ceil((first.length * rate) / sourceRate);
     const playback = worklet(rate);
     playback.push(first.buffer);
-    // A render quantum consumes previously ready samples while more packets can still arrive.
-    const firstQuantum = playback.read(128);
+    expect(playback.read(128)).toEqual(new Float32Array(128));
     playback.push('end');
     playback.push(second.buffer);
     playback.push('end');
-    expect(firstQuantum).toEqual(whole(rate, first).slice(0, firstQuantum.length));
-    expect(playback.read(firstLength - firstQuantum.length)).toEqual(
-      whole(rate, first).slice(128, firstLength)
-    );
+    expect(playback.read(firstLength)).toEqual(whole(rate, first).slice(0, firstLength));
     const expected = whole(rate, second);
     expect(playback.read(expected.length)).toEqual(expected);
   });
 
-  it('discards queued audio and retained input on interruption', () => {
-    const rate = 48000;
-    const playback = worklet(rate);
-    playback.push(samples.slice(0, 97).buffer);
-    playback.read(128);
+  it('absorbs short packet delays after buffering the first audio', () => {
+    const playback = worklet(48000);
+    const packet = new Int16Array(480).fill(16000);
+    playback.push(packet.buffer);
+    expect(playback.read(1440)).toEqual(new Float32Array(1440));
+    playback.push(packet.buffer);
+    expect(playback.read(624)).toEqual(new Float32Array(624));
+    playback.push(packet.buffer);
+    const starting = playback.read(1488);
+    playback.push(packet.buffer);
+    const middle = playback.read(384);
+    playback.push(packet.buffer);
+    playback.push('end');
+    const rest = playback.read(4800 - starting.length - middle.length);
+    expect([...starting, ...middle, ...rest]).toEqual([
+      ...whole(48000, new Int16Array(2400).fill(16000)).slice(0, 4800),
+    ]);
+  });
+
+  it('fades into silence when the buffer runs out and waits to build a runway again', () => {
+    const playback = worklet(sourceRate);
+    const steady = new Int16Array(1200).fill(16000);
+    playback.push(steady.buffer);
+    const consumed = playback.read(steady.length - 3);
+    const silence = playback.read(200);
+    expect(Math.abs(consumed.at(-1)! - silence[0]!)).toBeLessThan(0.01);
+    expect(silence[95]).toBe(0);
+    playback.push(steady.slice(0, 200).buffer);
+    expect(playback.read(200)).toEqual(new Float32Array(200));
+    playback.push('end');
+    const resumed = playback.read(206);
+    expect(resumed[0]).toBe(0);
+    expect(resumed[96]).toBeGreaterThan(0.4);
+    expect(resumed.at(-1)).toBe(0);
+  });
+
+  it('discards queued audio and retained input on interruption with a short fade', () => {
+    const playback = worklet(sourceRate);
+    playback.push(new Int16Array(1300).fill(16000).buffer);
+    const previouslyPlayed = playback.read(200);
     playback.push(null);
     playback.push('end');
-    expect(playback.read(128)).toEqual(new Float32Array(128));
+    const silence = playback.read(128);
+    expect(Math.abs(previouslyPlayed.at(-1)! - silence[0]!)).toBeLessThan(0.01);
+    expect(silence.slice(96)).toEqual(new Float32Array(32));
     playback.push(samples.buffer);
     playback.push('end');
-    const expected = whole(rate, samples);
+    const expected = whole(sourceRate, samples);
     expect(playback.read(expected.length)).toEqual(expected);
   });
 });

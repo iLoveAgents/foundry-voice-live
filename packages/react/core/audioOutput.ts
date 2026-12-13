@@ -163,7 +163,8 @@ export class PcmPlayer {
   private pending: Promise<void> | null = null;
   private blobUrl: string | null = null;
   private responseStartTime: number | null = null;
-  private awaitingFirstChunk = true;
+  private responseId = 0;
+  private queuedResponseId: number | null = null;
   private disposed = false;
   /**
    * Incremented by `stop()`. Chunks whose decode/init was still in flight when the queue was
@@ -177,16 +178,17 @@ export class PcmPlayer {
     private readonly options: PcmPlayerOptions
   ) {}
 
-  /** Call on `response.created` so the next chunk marks the response start */
+  /** Call on `response.created` to track the new response’s actual playback start. */
   markResponseStart(): void {
-    this.awaitingFirstChunk = true;
+    this.responseId += 1;
     this.responseStartTime = null;
   }
 
   /** Decode a base64 PCM16 chunk and hand it to the worklet (initializing it lazily) */
   enqueue(base64Audio: string): Promise<void> {
     const generation = this.flushGeneration;
-    return this.schedule(() => this.enqueueChunk(base64Audio, generation));
+    const responseId = this.responseId;
+    return this.schedule(() => this.enqueueChunk(base64Audio, generation, responseId));
   }
 
   /** Drain the resampler tail after the last chunk, including a lazy first chunk. */
@@ -208,7 +210,11 @@ export class PcmPlayer {
     return next;
   }
 
-  private async enqueueChunk(base64Audio: string, generation: number): Promise<void> {
+  private async enqueueChunk(
+    base64Audio: string,
+    generation: number,
+    responseId: number
+  ): Promise<void> {
     const ctx = this.graph.context;
     if (!ctx || this.disposed || generation !== this.flushGeneration) return;
     try {
@@ -219,11 +225,6 @@ export class PcmPlayer {
       }
       if (this.disposed || generation !== this.flushGeneration) return;
 
-      if (this.awaitingFirstChunk) {
-        this.responseStartTime = ctx.currentTime;
-        this.awaitingFirstChunk = false;
-      }
-
       const binaryString = atob(base64Audio);
       const bytes = new Uint8Array(binaryString.length);
       for (let i = 0; i < binaryString.length; i++) {
@@ -231,6 +232,10 @@ export class PcmPlayer {
       }
       // Transferable for zero-copy hand-off to the worklet
       const buffer = bytes.buffer;
+      if (this.queuedResponseId !== responseId) {
+        this.worklet?.port.postMessage(responseId);
+        this.queuedResponseId = responseId;
+      }
       this.worklet?.port.postMessage(buffer, [buffer]);
     } catch (err) {
       this.options.log?.error('Error playing audio chunk:', err);
@@ -240,6 +245,7 @@ export class PcmPlayer {
   /** Flush queued audio immediately (barge-in / cancel) and drop chunks still being decoded */
   stop(): void {
     this.flushGeneration += 1;
+    this.markResponseStart();
     this.worklet?.port.postMessage(null);
   }
 
@@ -263,7 +269,7 @@ export class PcmPlayer {
       this.blobUrl = null;
     }
     this.responseStartTime = null;
-    this.awaitingFirstChunk = true;
+    this.queuedResponseId = null;
   }
 
   private init(): Promise<void> {
@@ -282,6 +288,11 @@ export class PcmPlayer {
       const node = create(ctx, {
         processorOptions: { sourceSampleRate: this.options.sourceSampleRate },
       });
+      node.port.onmessage = ({ data }: MessageEvent<{ id: number; time: number }>) => {
+        if (data.id === this.responseId && this.responseStartTime === null) {
+          this.responseStartTime = data.time;
+        }
+      };
       // Through the gain node (visualization + output stream) or straight to the speakers
       node.connect(this.graph.gain ?? ctx.destination);
       this.worklet = node;

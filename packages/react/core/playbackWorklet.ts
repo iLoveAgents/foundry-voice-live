@@ -17,9 +17,14 @@ export const AUDIO_PLAYBACK_PROCESSOR_CODE = `
 class AudioPlaybackProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
-    this.bufferQueue = [];
-    this.currentBuffer = null;
-    this.currentOffset = 0;
+    this.responses = [];
+    this.incoming = null;
+    this.responseId = 0;
+    this.prebuffer = Math.ceil(0.045 * sampleRate);
+    this.rampFrames = Math.ceil(0.004 * sampleRate);
+    this.lastSample = 0;
+    this.fadeOutOrigin = 0;
+    this.fadeOutFrames = 0;
     this.sourceSampleRate = (options && options.processorOptions && options.processorOptions.sourceSampleRate) || 24000;
     this.source = new Int16Array(0);
     // The sample position relative to source[0], in units of 1 / sampleRate.
@@ -28,16 +33,17 @@ class AudioPlaybackProcessor extends AudioWorkletProcessor {
 
     this.port.onmessage = (event) => {
       if (event.data === null) {
-        // Stop signal - clear queue (barge-in)
-        this.bufferQueue = [];
-        this.currentBuffer = null;
-        this.currentOffset = 0;
+        // Drop queued speech but ramp the live sample to silence (barge-in).
+        this.responses = [];
+        this.incoming = null;
         this.source = new Int16Array(0);
         this.phase = 0;
+        this.startFadeOut();
+      } else if (typeof event.data === 'number') {
+        if (event.data !== this.responseId) this.finishResponse();
+        this.responseId = event.data;
       } else if (event.data === 'end') {
-        this.resample(true);
-        this.source = new Int16Array(0);
-        this.phase = 0;
+        this.finishResponse();
       } else {
         const int16 = new Int16Array(event.data);
         const joined = new Int16Array(this.source.length + int16.length);
@@ -47,6 +53,14 @@ class AudioPlaybackProcessor extends AudioWorkletProcessor {
         this.resample(false);
       }
     };
+  }
+
+  finishResponse() {
+    this.resample(true);
+    if (this.incoming) this.incoming.ended = true;
+    this.incoming = null;
+    this.source = new Int16Array(0);
+    this.phase = 0;
   }
 
   // Lanczos-3 kernel
@@ -81,7 +95,22 @@ class AudioPlaybackProcessor extends AudioWorkletProcessor {
       output[i] = sample;
       this.phase += this.sourceSampleRate;
     }
-    this.bufferQueue.push(output);
+    if (!this.incoming) {
+      this.incoming = {
+        id: this.responseId,
+        buffers: [],
+        offset: 0,
+        available: 0,
+        ended: false,
+        playing: false,
+        started: false,
+        fadeInOrigin: 0,
+        fadeInFrames: 0,
+      };
+      this.responses.push(this.incoming);
+    }
+    this.incoming.buffers.push(output);
+    this.incoming.available += output.length;
     if (!end) {
       const discard = Math.min(sourceLen, Math.max(0, Math.floor(this.phase / sampleRate) - 2));
       this.source = this.source.slice(discard);
@@ -89,22 +118,62 @@ class AudioPlaybackProcessor extends AudioWorkletProcessor {
     }
   }
 
+  startFadeOut() {
+    this.fadeOutOrigin = this.lastSample;
+    this.fadeOutFrames = this.rampFrames;
+  }
+
+  silenceSample() {
+    if (this.fadeOutFrames === 0) return 0;
+    this.fadeOutFrames--;
+    return this.fadeOutOrigin * (this.fadeOutFrames / this.rampFrames);
+  }
+
+  readSample(frame) {
+    if (this.responses[0]?.ended && this.responses[0].available === 0) {
+      this.responses.shift();
+    }
+    const response = this.responses[0];
+    if (!response?.available) {
+      if (response?.playing) {
+        response.playing = false;
+        this.startFadeOut();
+      }
+      return this.silenceSample();
+    }
+    if (!response.playing) {
+      // A slight head start absorbs ordinary packet jitter. A short completed
+      // response can play immediately without waiting for more input.
+      if (!response.ended && response.available < this.prebuffer) return this.silenceSample();
+      response.playing = true;
+      response.fadeInOrigin = this.lastSample;
+      response.fadeInFrames = this.rampFrames;
+      this.fadeOutFrames = 0;
+      if (!response.started) {
+        response.started = true;
+        this.port.postMessage({ id: response.id, time: frame / sampleRate });
+      }
+    }
+
+    const buffer = response.buffers[0];
+    const sample = buffer[response.offset++];
+    if (response.offset === buffer.length) {
+      response.offset = 0;
+      response.buffers.shift();
+    }
+    response.available--;
+    const gain = response.ended ? Math.min(1, response.available / this.rampFrames) : 1;
+    const fadeIn = response.fadeInFrames / this.rampFrames;
+    if (response.fadeInFrames > 0) response.fadeInFrames--;
+    return response.fadeInOrigin * fadeIn + sample * gain * (1 - fadeIn);
+  }
+
   process(inputs, outputs) {
     const channel = outputs[0][0];
     if (!channel) return true;
-
     for (let i = 0; i < channel.length; i++) {
-      if (!this.currentBuffer || this.currentOffset >= this.currentBuffer.length) {
-        if (this.bufferQueue.length > 0) {
-          this.currentBuffer = this.bufferQueue.shift();
-          this.currentOffset = 0;
-        } else {
-          channel[i] = 0;
-          continue;
-        }
-      }
-      channel[i] = this.currentBuffer[this.currentOffset];
-      this.currentOffset++;
+      this.lastSample = this.readSample(currentFrame + i);
+      channel[i] = this.lastSample;
     }
     return true;
   }
