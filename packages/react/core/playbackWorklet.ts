@@ -21,7 +21,10 @@ class AudioPlaybackProcessor extends AudioWorkletProcessor {
     this.currentBuffer = null;
     this.currentOffset = 0;
     this.sourceSampleRate = (options && options.processorOptions && options.processorOptions.sourceSampleRate) || 24000;
-    this.ratio = sampleRate / this.sourceSampleRate;
+    this.source = new Int16Array(0);
+    // The sample position relative to source[0], in units of 1 / sampleRate.
+    // Integers preserve the phase at rates such as 44.1 kHz across packet boundaries.
+    this.phase = 0;
 
     this.port.onmessage = (event) => {
       if (event.data === null) {
@@ -29,11 +32,19 @@ class AudioPlaybackProcessor extends AudioWorkletProcessor {
         this.bufferQueue = [];
         this.currentBuffer = null;
         this.currentOffset = 0;
+        this.source = new Int16Array(0);
+        this.phase = 0;
+      } else if (event.data === 'end') {
+        this.resample(true);
+        this.source = new Int16Array(0);
+        this.phase = 0;
       } else {
-        // Receive Int16Array buffer, convert and resample
         const int16 = new Int16Array(event.data);
-        const resampled = this.resample(int16);
-        this.bufferQueue.push(resampled);
+        const joined = new Int16Array(this.source.length + int16.length);
+        joined.set(this.source);
+        joined.set(int16, this.source.length);
+        this.source = joined;
+        this.resample(false);
       }
     };
   }
@@ -47,27 +58,35 @@ class AudioPlaybackProcessor extends AudioWorkletProcessor {
     return (Math.sin(px) * Math.sin(pa)) / (px * pa);
   }
 
-  // Convert Int16 PCM to Float32 and resample using Lanczos-3
-  resample(int16) {
-    const sourceLen = int16.length;
-    const outputLen = Math.ceil(sourceLen * this.ratio);
+  // Keep the left taps and wait for the right taps. Only an actual end of
+  // stream can stand in for missing input; a WebSocket frame edge cannot.
+  resample(end) {
+    const sourceLen = this.source.length;
+    const limit = (sourceLen - (end ? 0 : 3)) * sampleRate;
+    const outputLen = Math.ceil((limit - this.phase) / this.sourceSampleRate);
+    if (outputLen <= 0) return;
     const output = new Float32Array(outputLen);
 
     for (let i = 0; i < outputLen; i++) {
-      const srcIdx = i / this.ratio;
-      const center = Math.floor(srcIdx);
-      const frac = srcIdx - center;
+      const center = Math.floor(this.phase / sampleRate);
+      const frac = (this.phase % sampleRate) / sampleRate;
 
       let sample = 0;
       for (let j = -2; j <= 3; j++) {
         const idx = center + j;
         if (idx >= 0 && idx < sourceLen) {
-          sample += (int16[idx] / 32768.0) * this.lanczos(frac - j);
+          sample += (this.source[idx] / 32768.0) * this.lanczos(frac - j);
         }
       }
       output[i] = sample;
+      this.phase += this.sourceSampleRate;
     }
-    return output;
+    this.bufferQueue.push(output);
+    if (!end) {
+      const discard = Math.min(sourceLen, Math.max(0, Math.floor(this.phase / sampleRate) - 2));
+      this.source = this.source.slice(discard);
+      this.phase -= discard * sampleRate;
+    }
   }
 
   process(inputs, outputs) {
