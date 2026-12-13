@@ -117,17 +117,22 @@ describe('PcmPlayer', () => {
     expect(node.name).toBe('audio-playback-processor');
     expect(node.options.processorOptions).toEqual({ sourceSampleRate: 24000 });
     expect(node.connect).toHaveBeenCalledWith(graph.gain);
-    const [buffer, transfer] = node.port.postMessage.mock.calls[0]!;
+    const [buffer, transfer] = node.port.postMessage.mock.calls[1]!;
     expect(new Uint8Array(buffer)).toEqual(new Uint8Array([1, 2, 3, 4]));
     expect(transfer).toEqual([buffer]);
 
+    expect(player.playbackTimeMs()).toBeNull();
+    node.port.onmessage?.({ data: { id: 0, time: 1.55 } });
     ctx.currentTime = 2.0;
-    expect(player.playbackTimeMs()).toBeCloseTo(500);
-    // a new response resets the start marker until its first chunk
+    expect(player.playbackTimeMs()).toBeCloseTo(450);
+    // A prior response’s playback event cannot start the next response’s clock.
     player.markResponseStart();
     expect(player.playbackTimeMs()).toBeNull();
     ctx.currentTime = 3.0;
     await player.enqueue(pcm([9]));
+    node.port.onmessage?.({ data: { id: 0, time: 2.9 } });
+    expect(player.playbackTimeMs()).toBeNull();
+    node.port.onmessage?.({ data: { id: 1, time: 3 } });
     expect(player.playbackTimeMs()).toBe(0);
     // only one worklet even with two chunks
     expect(FakeAudioWorkletNode.instances).toHaveLength(1);
@@ -139,7 +144,7 @@ describe('PcmPlayer', () => {
     const player = new PcmPlayer(graph, { sourceSampleRate: 24000 });
     await Promise.all([player.enqueue(pcm([1])), player.enqueue(pcm([2]))]);
     expect(FakeAudioWorkletNode.instances).toHaveLength(1);
-    expect(FakeAudioWorkletNode.instances[0]!.port.postMessage).toHaveBeenCalledTimes(2);
+    expect(FakeAudioWorkletNode.instances[0]!.port.postMessage).toHaveBeenCalledTimes(3);
   });
 
   it('sends the response end after all its chunks even while playback initializes', async () => {
@@ -155,7 +160,7 @@ describe('PcmPlayer', () => {
     const messages = FakeAudioWorkletNode.instances[0]!.port.postMessage.mock.calls;
     expect(
       messages.map(([value]) => (value instanceof ArrayBuffer ? [...new Uint8Array(value)] : value))
-    ).toEqual([[1, 2], [3, 4], 'end', [5, 6]]);
+    ).toEqual([0, [1, 2], [3, 4], 'end', [5, 6]]);
   });
 
   it('stop() flushes the queue and dispose() releases the worklet and blob URL', async () => {
@@ -204,7 +209,10 @@ describe('PcmPlayer', () => {
 
     // subsequent chunks play again
     await player.enqueue(pcm([4]));
-    expect(node.port.postMessage.mock.calls.length).toBe(2);
+    const messages = node.port.postMessage.mock.calls;
+    expect(
+      messages.map(([value]) => (value instanceof ArrayBuffer ? [...new Uint8Array(value)] : value))
+    ).toEqual([null, 1, [4]]);
   });
 
   it('does nothing without an audio context', async () => {
