@@ -26,14 +26,19 @@ class AudioPlaybackProcessor extends AudioWorkletProcessor {
     this.fadeOutOrigin = 0;
     this.fadeOutFrames = 0;
     this.sourceSampleRate = (options && options.processorOptions && options.processorOptions.sourceSampleRate) || 24000;
-    this.phaseStep = this.gcd(sampleRate, this.sourceSampleRate);
-    this.weights = new Float64Array((sampleRate / this.phaseStep) * 6);
+    const integralRates = Number.isInteger(sampleRate) && Number.isInteger(this.sourceSampleRate);
+    this.phaseStep = integralRates ? this.gcd(sampleRate, this.sourceSampleRate) : 1;
+    const phaseCount = sampleRate / this.phaseStep;
     // The fractional phases repeat at a fixed pair of rates. Calculate the
     // kernel once so packet processing needs no trigonometry during playback.
-    for (let phase = 0; phase < this.weights.length / 6; phase++) {
-      const frac = (phase * this.phaseStep) / sampleRate;
-      for (let tap = 0; tap < 6; tap++) {
-        this.weights[phase * 6 + tap] = this.lanczos(frac - (tap - 2));
+    // Keep calculating directly at unusual rates, where a table could be huge.
+    this.weights = integralRates && phaseCount <= 1024 ? new Float64Array(phaseCount * 6) : null;
+    if (this.weights) {
+      for (let phase = 0; phase < phaseCount; phase++) {
+        const frac = (phase * this.phaseStep) / sampleRate;
+        for (let tap = 0; tap < 6; tap++) {
+          this.weights[phase * 6 + tap] = this.lanczos(frac - (tap - 2));
+        }
       }
     }
     this.source = new Int16Array(0);
@@ -108,13 +113,17 @@ class AudioPlaybackProcessor extends AudioWorkletProcessor {
 
     for (let i = 0; i < outputLen; i++) {
       const center = Math.floor(phase / sampleRate);
-      const weightsOffset = ((phase - center * sampleRate) / this.phaseStep) * 6;
+      const remainder = phase - center * sampleRate;
+      const weightsOffset = (remainder / this.phaseStep) * 6;
 
       let sample = 0;
       for (let tap = 0; tap < 6; tap++) {
         const idx = center + tap - 2;
         if (idx >= 0 && idx < sourceLen) {
-          sample += source[idx] * weights[weightsOffset + tap];
+          const weight = weights
+            ? weights[weightsOffset + tap]
+            : this.lanczos(remainder / sampleRate - (tap - 2));
+          sample += source[idx] * weight;
         }
       }
       output[i] = sample / 32768;

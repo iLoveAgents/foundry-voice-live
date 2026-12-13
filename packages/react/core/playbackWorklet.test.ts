@@ -6,7 +6,7 @@ const sourceRate = 24000;
 
 type PlaybackEvent = ArrayBufferLike | number | 'end' | null;
 
-function worklet(outputRate: number): {
+function worklet(outputRate: number, inputRate = sourceRate): {
   push: (data: PlaybackEvent) => void;
   read: (length: number) => Float32Array;
 } {
@@ -28,7 +28,7 @@ function worklet(outputRate: number): {
     },
   });
   if (!Ctor) throw new Error('Playback processor did not register');
-  const processor = new Ctor({ processorOptions: { sourceSampleRate: sourceRate } });
+  const processor = new Ctor({ processorOptions: { sourceSampleRate: inputRate } });
   return {
     push: (data) => processor.port.onmessage({ data }),
     read: (length) => {
@@ -65,6 +65,15 @@ describe('streaming PCM worklet', () => {
       expect(playback.read(expected.length)).toEqual(expected);
     }
   );
+
+  it('still plays a custom fractional input rate without a repeating phase table', () => {
+    const playback = worklet(48000, 24000.1);
+    playback.push(samples.buffer);
+    playback.push('end');
+    const output = playback.read(2910);
+    expect(output.every(Number.isFinite)).toBe(true);
+    expect(output[1000]!).toBeGreaterThan(0.1);
+  });
 
   it('drains the last taps on completion and resets the phase for the next answer', () => {
     const rate = 44100;
