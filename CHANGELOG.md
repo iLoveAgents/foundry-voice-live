@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.7.1] - 2026-12-13
+
+- Preserve resampling phase and neighboring PCM samples across WebSocket frames to avoid playback clicks at packet boundaries.
+
 ## [0.7.0] - 2026-11-14
 
 - Harden AG-UI React binding readiness, reconnect callbacks, unmount cleanup, and stale tool-result handling. Add six binding integration tests and live tool calling/manual microphone controls to `/agui-voice`.

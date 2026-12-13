@@ -142,6 +142,22 @@ describe('PcmPlayer', () => {
     expect(FakeAudioWorkletNode.instances[0]!.port.postMessage).toHaveBeenCalledTimes(2);
   });
 
+  it('sends the response end after all its chunks even while playback initializes', async () => {
+    const graph = new OutputAudioGraph();
+    graph.ensure();
+    const player = new PcmPlayer(graph, { sourceSampleRate: 24000 });
+    await Promise.all([
+      player.enqueue(pcm([1, 2])),
+      player.enqueue(pcm([3, 4])),
+      player.finishResponse(),
+      player.enqueue(pcm([5, 6])),
+    ]);
+    const messages = FakeAudioWorkletNode.instances[0]!.port.postMessage.mock.calls;
+    expect(
+      messages.map(([value]) => (value instanceof ArrayBuffer ? [...new Uint8Array(value)] : value))
+    ).toEqual([[1, 2], [3, 4], 'end', [5, 6]]);
+  });
+
   it('stop() flushes the queue and dispose() releases the worklet and blob URL', async () => {
     const graph = new OutputAudioGraph();
     graph.ensure();

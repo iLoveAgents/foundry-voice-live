@@ -160,6 +160,7 @@ export interface PcmPlayerOptions {
 export class PcmPlayer {
   private worklet: AudioWorkletNode | null = null;
   private initPromise: Promise<void> | null = null;
+  private pending: Promise<void> | null = null;
   private blobUrl: string | null = null;
   private responseStartTime: number | null = null;
   private awaitingFirstChunk = true;
@@ -183,10 +184,33 @@ export class PcmPlayer {
   }
 
   /** Decode a base64 PCM16 chunk and hand it to the worklet (initializing it lazily) */
-  async enqueue(base64Audio: string): Promise<void> {
-    const ctx = this.graph.context;
-    if (!ctx || this.disposed) return;
+  enqueue(base64Audio: string): Promise<void> {
     const generation = this.flushGeneration;
+    return this.schedule(() => this.enqueueChunk(base64Audio, generation));
+  }
+
+  /** Drain the resampler tail after the last chunk, including a lazy first chunk. */
+  finishResponse(): Promise<void> {
+    const generation = this.flushGeneration;
+    return this.schedule(async () => {
+      if (!this.disposed && generation === this.flushGeneration) {
+        this.worklet?.port.postMessage('end');
+      }
+    });
+  }
+
+  private schedule(operation: () => Promise<void>): Promise<void> {
+    const job = this.pending ? this.pending.then(operation) : operation();
+    const next = job.finally(() => {
+      if (this.pending === next) this.pending = null;
+    });
+    this.pending = next;
+    return next;
+  }
+
+  private async enqueueChunk(base64Audio: string, generation: number): Promise<void> {
+    const ctx = this.graph.context;
+    if (!ctx || this.disposed || generation !== this.flushGeneration) return;
     try {
       // Browser autoplay policy: the context may start suspended
       await this.graph.resume();

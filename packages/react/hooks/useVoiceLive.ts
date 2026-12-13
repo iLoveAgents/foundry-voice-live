@@ -1077,6 +1077,9 @@ export function useVoiceLive(config: UseVoiceLiveConfig): UseVoiceLiveReturn {
           break;
 
         case 'response.done': {
+          if (!isWebRtc && data.response?.id === currentResponseIdRef.current) {
+            void playerRef.current?.finishResponse();
+          }
           // Emit final assistant transcript if accumulated
           if (onTranscript && assistantTranscriptRef.current) {
             const transcript = assistantTranscriptRef.current;
