@@ -26,6 +26,21 @@ class AudioPlaybackProcessor extends AudioWorkletProcessor {
     this.fadeOutOrigin = 0;
     this.fadeOutFrames = 0;
     this.sourceSampleRate = (options && options.processorOptions && options.processorOptions.sourceSampleRate) || 24000;
+    const integralRates = Number.isInteger(sampleRate) && Number.isInteger(this.sourceSampleRate);
+    this.phaseStep = integralRates ? this.gcd(sampleRate, this.sourceSampleRate) : 1;
+    const phaseCount = sampleRate / this.phaseStep;
+    // The fractional phases repeat at a fixed pair of rates. Calculate the
+    // kernel once so packet processing needs no trigonometry during playback.
+    // Keep calculating directly at unusual rates, where a table could be huge.
+    this.weights = integralRates && phaseCount <= 1024 ? new Float64Array(phaseCount * 6) : null;
+    if (this.weights) {
+      for (let phase = 0; phase < phaseCount; phase++) {
+        const frac = (phase * this.phaseStep) / sampleRate;
+        for (let tap = 0; tap < 6; tap++) {
+          this.weights[phase * 6 + tap] = this.lanczos(frac - (tap - 2));
+        }
+      }
+    }
     this.source = new Int16Array(0);
     // The sample position relative to source[0], in units of 1 / sampleRate.
     // Integers preserve the phase at rates such as 44.1 kHz across packet boundaries.
@@ -66,6 +81,15 @@ class AudioPlaybackProcessor extends AudioWorkletProcessor {
     this.phase = 0;
   }
 
+  gcd(a, b) {
+    while (b !== 0) {
+      const remainder = a % b;
+      a = b;
+      b = remainder;
+    }
+    return a;
+  }
+
   // Lanczos-3 kernel
   lanczos(x) {
     if (x === 0) return 1;
@@ -78,26 +102,34 @@ class AudioPlaybackProcessor extends AudioWorkletProcessor {
   // Keep the left taps and wait for the right taps. Only an actual end of
   // stream can stand in for missing input; a WebSocket frame edge cannot.
   resample(end) {
-    const sourceLen = this.source.length;
+    const source = this.source;
+    const weights = this.weights;
+    const sourceLen = source.length;
     const limit = (sourceLen - (end ? 0 : 3)) * sampleRate;
     const outputLen = Math.ceil((limit - this.phase) / this.sourceSampleRate);
     if (outputLen <= 0) return;
     const output = new Float32Array(outputLen);
+    let phase = this.phase;
 
     for (let i = 0; i < outputLen; i++) {
-      const center = Math.floor(this.phase / sampleRate);
-      const frac = (this.phase % sampleRate) / sampleRate;
+      const center = Math.floor(phase / sampleRate);
+      const remainder = phase - center * sampleRate;
+      const weightsOffset = (remainder / this.phaseStep) * 6;
 
       let sample = 0;
-      for (let j = -2; j <= 3; j++) {
-        const idx = center + j;
+      for (let tap = 0; tap < 6; tap++) {
+        const idx = center + tap - 2;
         if (idx >= 0 && idx < sourceLen) {
-          sample += (this.source[idx] / 32768.0) * this.lanczos(frac - j);
+          const weight = weights
+            ? weights[weightsOffset + tap]
+            : this.lanczos(remainder / sampleRate - (tap - 2));
+          sample += source[idx] * weight;
         }
       }
-      output[i] = sample;
-      this.phase += this.sourceSampleRate;
+      output[i] = sample / 32768;
+      phase += this.sourceSampleRate;
     }
+    this.phase = phase;
     if (!this.incoming) {
       this.incoming = {
         id: this.responseId,
