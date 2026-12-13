@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.7.3]
+
+- Reduce the cost of resampling bursts of WebSocket PCM on the audio thread by reusing interpolation coefficients at common sample rates.
+
 ## [0.7.2] - 2026-12-13
 
 - Buffer WebSocket PCM playback against packet arrival jitter and fade transitions after an underrun, at the end of a response, and on interruption. Report playback time from the first rendered sample.
