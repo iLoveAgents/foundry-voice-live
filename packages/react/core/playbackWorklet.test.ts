@@ -6,7 +6,10 @@ const sourceRate = 24000;
 
 type PlaybackEvent = ArrayBufferLike | number | 'end' | null;
 
-function worklet(outputRate: number, inputRate = sourceRate): {
+function worklet(
+  outputRate: number,
+  inputRate = sourceRate
+): {
   push: (data: PlaybackEvent) => void;
   read: (length: number) => Float32Array;
 } {
