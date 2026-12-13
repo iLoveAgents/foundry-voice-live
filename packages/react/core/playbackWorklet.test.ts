@@ -118,6 +118,16 @@ describe('streaming PCM worklet', () => {
     expect(resumed.at(-1)).toBe(0);
   });
 
+  it('starts a late completion fade from the current level', () => {
+    const playback = worklet(sourceRate);
+    playback.push(new Int16Array(1200).fill(16000).buffer);
+    const beforeEnd = playback.read(1150);
+    playback.push('end');
+    const tail = playback.read(50);
+    expect(tail[0]).toBeCloseTo(beforeEnd.at(-1)!, 5);
+    expect(tail.at(-1)).toBe(0);
+  });
+
   it('discards queued audio and retained input on interruption with a short fade', () => {
     const playback = worklet(sourceRate);
     playback.push(new Int16Array(1300).fill(16000).buffer);

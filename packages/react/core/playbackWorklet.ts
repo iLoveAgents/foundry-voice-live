@@ -57,7 +57,10 @@ class AudioPlaybackProcessor extends AudioWorkletProcessor {
 
   finishResponse() {
     this.resample(true);
-    if (this.incoming) this.incoming.ended = true;
+    if (this.incoming) {
+      this.incoming.ended = true;
+      this.incoming.tailRampFrames = Math.min(this.rampFrames, this.incoming.available - 1);
+    }
     this.incoming = null;
     this.source = new Int16Array(0);
     this.phase = 0;
@@ -106,6 +109,7 @@ class AudioPlaybackProcessor extends AudioWorkletProcessor {
         started: false,
         fadeInOrigin: 0,
         fadeInFrames: 0,
+        tailRampFrames: 0,
       };
       this.responses.push(this.incoming);
     }
@@ -132,6 +136,7 @@ class AudioPlaybackProcessor extends AudioWorkletProcessor {
   readSample(frame) {
     if (this.responses[0]?.ended && this.responses[0].available === 0) {
       this.responses.shift();
+      if (this.lastSample !== 0 && this.fadeOutFrames === 0) this.startFadeOut();
     }
     const response = this.responses[0];
     if (!response?.available) {
@@ -162,7 +167,7 @@ class AudioPlaybackProcessor extends AudioWorkletProcessor {
       response.buffers.shift();
     }
     response.available--;
-    const gain = response.ended ? Math.min(1, response.available / this.rampFrames) : 1;
+    const gain = response.tailRampFrames > 0 ? Math.min(1, response.available / response.tailRampFrames) : 1;
     const fadeIn = response.fadeInFrames / this.rampFrames;
     if (response.fadeInFrames > 0) response.fadeInFrames--;
     return response.fadeInOrigin * fadeIn + sample * gain * (1 - fadeIn);
