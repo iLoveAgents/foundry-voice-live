@@ -12,5 +12,8 @@
   "features": {
     "voice-audio-metrics": "Expose a pure helper to summarize PCM duration and peak level for diagnostics with no recording, network calls or automatic logging. Reuse existing audio helpers.",
     "voice-playout-summary": "Add a pure summary of existing playout counters to help troubleshoot jitter without collecting audio or identifiers."
+  },
+  "existing_drafts": {
+    "24": "8e6e02d65f560f48deafeb52dcee5e1990bec65f"
   }
 }
