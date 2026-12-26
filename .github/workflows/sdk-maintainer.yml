@@ -1,0 +1,104 @@
+name: Hosted SDK maintainer
+on:
+  schedule:
+    - cron: "31 6 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/maintenance/**"
+      - ".github/workflows/sdk-maintainer.yml"
+
+permissions: {}
+concurrency:
+  group: sdk-maintainer-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s .github/maintenance
+
+  support:
+    needs: policy
+    if: >-
+      github.repository == 'iLoveAgents/foundry-voice-live' && github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request' && vars.SDK_MAINTAINER != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: python3 -I .github/maintenance/support.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  trial:
+    needs: policy
+    if: >-
+      github.repository == 'iLoveAgents/foundry-voice-live' && github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request' && vars.SDK_MAINTAINER != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      digest: ${{ steps.patch.outputs.digest }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - id: patch
+        run: python3 -I .github/maintenance/sdk.py prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+        if: steps.patch.outputs.digest
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        if: steps.patch.outputs.digest
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Validate isolated patch
+        if: steps.patch.outputs.digest
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm -r run build
+          pnpm -r run test
+          pnpm -r run typecheck
+          pnpm -r run lint
+          pnpm -r run format:check
+          git diff --exit-code -- . ':!pnpm-lock.yaml'
+          echo "${{ steps.patch.outputs.digest }}  pnpm-lock.yaml" | sha256sum --check
+
+  draft:
+    needs: trial
+    if: >-
+      github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      github.repository == 'iLoveAgents/foundry-voice-live' && needs.trial.outputs.digest != '' &&
+      vars.SDK_MAINTAINER != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Regenerate from trusted main and require the tested digest
+        run: python3 -I .github/maintenance/sdk.py publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED: ${{ needs.trial.outputs.digest }}
