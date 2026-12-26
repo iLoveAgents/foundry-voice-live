@@ -1,0 +1,16 @@
+{
+  "repo": "iLoveAgents/foundry-voice-live",
+  "branch": "main",
+  "suite": "voice",
+  "paths": [
+    "packages/react/utils/*.ts",
+    "packages/react/core/*.ts",
+    "packages/react/index.ts",
+    "packages/react/types/*.ts"
+  ],
+  "issues": true,
+  "features": {
+    "voice-audio-metrics": "Expose a pure helper to summarize PCM duration and peak level for diagnostics with no recording, network calls or automatic logging. Reuse existing audio helpers.",
+    "voice-playout-summary": "Add a pure summary of existing playout counters to help troubleshoot jitter without collecting audio or identifiers."
+  }
+}
