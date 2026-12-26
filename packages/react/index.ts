@@ -52,6 +52,8 @@ export {
   arrayBufferToBase64,
   createAudioDataCallback,
   buildMicConstraints,
+  summarizePcmAudio,
+  type PcmAudioMetrics,
 } from './utils/audioHelpers';
 
 export { buildGreetingEvents } from './utils/greeting';

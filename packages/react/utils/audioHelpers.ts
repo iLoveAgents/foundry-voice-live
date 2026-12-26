@@ -4,6 +4,49 @@
 
 import type { VoiceLiveEvent } from '../types';
 
+export interface PcmAudioMetrics {
+  /** Duration in milliseconds. */
+  durationMs: number;
+  /** Maximum absolute sample level, normalized to the range 0–1. */
+  peak: number;
+}
+
+/**
+ * Summarize interleaved signed PCM16 samples without retaining or modifying the buffer.
+ * The buffer uses the same native-endian Int16 representation as the capture pipeline.
+ *
+ * @param buffer - Complete PCM16 frames
+ * @param sampleRate - Frames per second
+ * @param channels - Interleaved channels per frame (default 1)
+ * @throws RangeError if the sample rate, channel count, or frame alignment is invalid
+ */
+export function summarizePcmAudio(
+  buffer: ArrayBuffer,
+  sampleRate: number,
+  channels = 1
+): PcmAudioMetrics {
+  if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
+    throw new RangeError('Sample rate must be a positive finite number');
+  }
+  if (!Number.isSafeInteger(channels) || channels <= 0) {
+    throw new RangeError('Channels must be a positive safe integer');
+  }
+  if (buffer.byteLength % Int16Array.BYTES_PER_ELEMENT !== 0) {
+    throw new RangeError('PCM16 buffer must contain complete samples');
+  }
+
+  const samples = new Int16Array(buffer);
+  if (samples.length % channels !== 0) {
+    throw new RangeError('PCM16 buffer must contain complete frames');
+  }
+
+  let peak = 0;
+  for (const sample of samples) {
+    peak = Math.max(peak, Math.abs(sample));
+  }
+  return { durationMs: (samples.length / channels / sampleRate) * 1000, peak: peak / 32768 };
+}
+
 /**
  * Convert ArrayBuffer to base64 string safely (without stack overflow)
  * Uses chunking to avoid spreading large arrays
