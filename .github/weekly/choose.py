@@ -157,9 +157,11 @@ def proposals(config, seen):
                     seen[task_key("feature " + key)] = result
             if not agent:
                 continue
-            for n in re.findall(
-                r"(?:issue |fixes |closes |resolves )#([1-9][0-9]*)\b", text
-            ):
+            # Non-closing references such as "Refs #4" and local issue URLs
+            # survive closure even when no attempt artifact remains.
+            repo = re.escape(config["repo"].lower())
+            refs = rf"(?<![\w/.-])(?:#|{repo}#|https://github\.com/{repo}/issues/)([1-9][0-9]*)\b"
+            for n in re.findall(refs, text):
                 seen[f"issue-{n}"] = result
         if len(history) < 100:
             return

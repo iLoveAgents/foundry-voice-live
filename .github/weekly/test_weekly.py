@@ -249,6 +249,31 @@ class Selection(unittest.TestCase):
         )
 
     @patch("choose.api")
+    def test_non_closing_issue_references(self, api):
+        proposal = BOT_PR | dict(
+            head=BOT_PR["head"] | dict(ref="copilot/queue"),
+            title="Repair",
+            state="closed",
+        )
+        for text in (
+            "Refs #4",
+            "Fix #4",
+            "See #4",
+            "https://github.com/example/demo/issues/4",
+            "example/demo#4",
+        ):
+            api.return_value = [
+                proposal
+                | dict(
+                    body=text
+                    + " unrelated/demo#8 https://github.com/other/demo/issues/7"
+                )
+            ]
+            seen = {}
+            choose.proposals(CONF, seen)
+            self.assertEqual(seen, {"issue-4": "PR #4 (closed)"})
+
+    @patch("choose.api")
     def test_only_scheduled_local_markers(self, api):
         run = dict(
             id=14,
