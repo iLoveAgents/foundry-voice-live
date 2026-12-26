@@ -21,8 +21,8 @@ TOPICS = [
     ),
     (
         "\\binstall\\b",
-        "README.md#installation",
-        "Install the React SDK with `npm install @iloveagents/foundry-voice-live-react`.",
+        "README.md#packages",
+        "Choose the React SDK, Node proxy or AG-UI bridge from the package table for setup instructions.",
     ),
 ]
 

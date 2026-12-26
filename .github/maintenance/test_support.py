@@ -4,7 +4,7 @@ from unittest.mock import patch
 import support
 
 ISSUE = dict(
-    title="How do I use " + "WebRTC" + "?",
+    title="How do I use WebRTC?",
     number=7,
     state="open",
     labels=[],
@@ -18,6 +18,13 @@ ISSUE = dict(
 
 
 class Support(unittest.TestCase):
+    def test_install_points_to_package_overview(self):
+        for topic in ("the AG-UI bridge", "@iloveagents/foundry-voice-live-agui", "the React SDK"):
+            message = support.reply(ISSUE | {"title": f"How do I install {topic}?"})
+            self.assertIn("README.md#packages", message)
+            self.assertNotIn("npm install", message)
+        self.assertIsNone(support.reply(ISSUE | {"title": "How do I install the proxy?"}))
+
     def test_selective(self):
         self.assertIn("https://github.com/" + support.REPO, support.reply(ISSUE))
         for change in (
