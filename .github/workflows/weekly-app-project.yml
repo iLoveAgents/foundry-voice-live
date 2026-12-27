@@ -1,0 +1,111 @@
+name: Maintainer App project
+on:
+  workflow_call:
+    inputs:
+      project:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    if: >-
+      github.repository == 'iLoveAgents/foundry-voice-live' && github.ref == 'refs/heads/main' &&
+      github.run_attempt == 1 &&
+      github.workflow_ref == 'iLoveAgents/foundry-voice-live/.github/workflows/weekly-app.yml@refs/heads/main' &&
+      (inputs.project == 'foundry-voice-live') &&
+      (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.MAINTAINER_APP_SCHEDULE == 'true'))
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      number: ${{ steps.plan.outputs.number }}
+      head: ${{ steps.plan.outputs.head }}
+      branch: ${{ steps.plan.outputs.branch }}
+      base: ${{ steps.plan.outputs.base }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/weekly
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: Iv23li2UI7cOfBsU3ArU
+          owner: iLoveAgents
+          repositories: ${{ inputs.project }}
+          permission-contents: read
+          permission-pull-requests: read
+          permission-checks: read
+          permission-statuses: read
+      - id: plan
+        run: python3 -I .github/weekly/refresh.py inspect
+        env:
+          TARGET_REPO: iLoveAgents/${{ inputs.project }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+
+  verify:
+    needs: inspect
+    if: >-
+      github.event_name == 'schedule' && vars.MAINTAINER_APP_SCHEDULE == 'true' &&
+      needs.inspect.outputs.number != ''
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/weekly
+      - run: python3 -I .github/weekly/refresh.py test
+        env:
+          TARGET_REPO: iLoveAgents/${{ inputs.project }}
+          NUMBER: ${{ needs.inspect.outputs.number }}
+          HEAD: ${{ needs.inspect.outputs.head }}
+          BRANCH: ${{ needs.inspect.outputs.branch }}
+          BASE: ${{ needs.inspect.outputs.base }}
+          COUNT: ${{ needs.inspect.outputs.count }}
+
+  publish:
+    needs: [inspect, verify]
+    if: >-
+      github.event_name == 'schedule' && vars.MAINTAINER_APP_SCHEDULE == 'true' &&
+      needs.inspect.outputs.number != '' &&
+      (inputs.project == 'foundry-voice-live')
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/weekly
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: app
+        with:
+          client-id: Iv23li2UI7cOfBsU3ArU
+          owner: iLoveAgents
+          repositories: ${{ inputs.project }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-checks: read
+          permission-statuses: read
+      - run: python3 -I .github/weekly/refresh.py publish
+        env:
+          TARGET_REPO: iLoveAgents/${{ inputs.project }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          NUMBER: ${{ needs.inspect.outputs.number }}
+          HEAD: ${{ needs.inspect.outputs.head }}
+          BRANCH: ${{ needs.inspect.outputs.branch }}
+          BASE: ${{ needs.inspect.outputs.base }}
+          COUNT: ${{ needs.inspect.outputs.count }}

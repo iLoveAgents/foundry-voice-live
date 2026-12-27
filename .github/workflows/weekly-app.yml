@@ -1,0 +1,28 @@
+name: Maintainer App
+on:
+  schedule:
+    - cron: "29 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: maintainer-app
+  cancel-in-progress: false
+
+jobs:
+  project:
+    if: >-
+      github.repository == 'iLoveAgents/foundry-voice-live' && github.ref == 'refs/heads/main' &&
+      github.run_attempt == 1 &&
+      github.workflow_ref == 'iLoveAgents/foundry-voice-live/.github/workflows/weekly-app.yml@refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.MAINTAINER_APP_SCHEDULE == 'true'))
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [foundry-voice-live]
+    uses: ./.github/workflows/weekly-app-project.yml
+    with:
+      project: ${{ matrix.project }}
