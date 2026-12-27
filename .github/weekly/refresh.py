@@ -2,7 +2,6 @@
 
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -157,49 +156,30 @@ def confirm(cfg, n, ref, old, base):
             raise RuntimeError("Unexpected integration commit. Inspect the draft.")
         draft.report(f"Verified signed App refresh of draft #{n} at `{head}`.")
         output("updated", head)
-        review(cfg, n, ref, head, commit["commit"]["committer"]["date"])
+        review_status(n, head)
         return
     raise RuntimeError(
         "No confirmation from GitHub. Inspect the draft before retrying."
     )
 
 
-def review(cfg, n, ref, head, timestamp):
+def review_status(n, head):
+    # App-authored mentions cannot authenticate a Codex account.
     notes = draft.api(f"issues/{n}/comments?per_page=100")
     reviews = draft.api(f"pulls/{n}/reviews?per_page=100")
-    if (
-        max(len(notes), len(reviews)) >= 100
-        or draft.verdict(notes, head)
-        or any(
-            r["commit_id"] == head
-            and (
-                r["user"]["id"] != draft.CODEX
-                or r["state"] in {"PENDING", "CHANGES_REQUESTED", "APPROVED"}
-                or (
-                    r["state"] == "COMMENTED"
-                    and re.search(
-                        r"^#{1,6}[ \t]+(?:💡[ \t]+)?Codex Review[ \t]*\r?$",
-                        r["body"] or "",
-                        re.M,
-                    )
-                )
-            )
-            for r in reviews
+    if len(notes) < 100 and draft.verdict(notes, head):
+        draft.report("Codex receipt found. Normal review gates still apply.")
+    elif any(
+        c["user"]["id"] == draft.CODEX
+        and "<!-- codex-review-state:v1 " in c["body"]
+        and head in c["body"]
+        for c in notes
+    ) or any(r["commit_id"] == head for r in reviews):
+        draft.report("Review activity detected. Verify the final verdict separately.")
+    else:
+        draft.report(
+            f"::warning::Check for an independent review of draft #{n} at {head}. An App mention cannot start Codex."
         )
-        or any(
-            c["created_at"] >= timestamp
-            and (
-                c["user"]["type"] == "User"
-                or c["body"].strip().startswith("@codex review")
-            )
-            for c in notes
-        )
-    ):
-        return
-    p = draft.api(f"pulls/{n}")
-    if draft.eligible(p, cfg) and p["head"]["sha"] == head and p["head"]["ref"] == ref:
-        draft.api(f"issues/{n}/comments", message="@codex review")
-        draft.report("Requested one independent review of the new head.")
 
 
 if __name__ == "__main__":

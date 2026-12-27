@@ -123,3 +123,17 @@ class Refresh(unittest.TestCase):
         self.assertNotIn("secrets.", y)
         self.assertEqual(y.count("id-token: write"), 2)
         self.assertEqual(y.count("permission-contents: write"), 1)
+
+    @patch("draft.report")
+    @patch("draft.api")
+    def test_running_review_is_neither_a_verdict_nor_a_new_request(self, api, report):
+        for sha, message in [(HEAD, "Review activity"), (BASE, "::warning::")]:
+            note = dict(
+                user=dict(id=r.draft.CODEX),
+                body="<!-- codex-review-state:v1 " + sha + " -->",
+            )
+            api.side_effect = [[note], []]
+            r.review_status(14, HEAD)
+            self.assertTrue(report.call_args.args[0].startswith(message))
+            self.assertEqual(api.call_count, 2)
+            api.reset_mock()
