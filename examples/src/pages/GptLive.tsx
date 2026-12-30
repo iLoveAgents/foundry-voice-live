@@ -98,7 +98,10 @@ export function GptLive(): JSX.Element {
             <select
               value={voice}
               disabled={!idle}
-              onChange={(event) => setVoice(event.target.value)}
+              onChange={(event) => {
+                const selected = VOICES[event.currentTarget.selectedIndex];
+                if (selected) setVoice(selected);
+              }}
             >
               {VOICES.map((name) => (
                 <option key={name}>{name}</option>
