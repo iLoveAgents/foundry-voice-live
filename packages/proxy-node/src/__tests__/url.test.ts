@@ -602,3 +602,26 @@ describe("buildAzureUrl — BYOM profile", () => {
     expect(parseUrl(result.url).params.get("profile")).toBe("byom-azure-openai-realtime");
   });
 });
+
+describe("GPT-Live", () => {
+  it("uses header auth and the v1 route even with agent and dated API defaults", async () => {
+    const result = await buildAzureUrl(
+      { protocol: "gpt-live" },
+      cfg({
+        foundryApiKey: API_KEY,
+        foundryAgentName: "agent",
+        apiVersion: "2026-07-15",
+      }),
+      deps()
+    );
+    expect(result.url).toBe(ORIGIN + "/voice-live/live/sessions?api-version=v1");
+    expect(result.headers).toEqual({ "api-key": API_KEY });
+  });
+  it("rejects WebRTC and model query parameters", async () => {
+    for (const extra of [{ transport: "webrtc" }, { model: "gpt-live-1" }]) {
+      await expect(
+        buildAzureUrl({ protocol: "gpt-live", ...extra }, cfg(), deps())
+      ).rejects.toThrow(/GPT-Live/);
+    }
+  });
+});

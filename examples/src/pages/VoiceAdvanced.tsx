@@ -30,7 +30,7 @@ export function VoiceAdvanced(): JSX.Element {
     sendText,
   } = useVoiceLive({
     // Direct with the dev API key when configured, otherwise through the proxy (keyless)
-    connection: directOrProxyConnection(),
+    connection: directOrProxyConnection({ model: 'gpt-realtime-2.1' }),
     session: sessionConfig({ temperature: 0.8 })
       .instructions('You are a helpful assistant. Keep responses brief and friendly.')
       .hdVoice('en-US-Ava:DragonHDLatestNeural', { temperature: 0.9 })

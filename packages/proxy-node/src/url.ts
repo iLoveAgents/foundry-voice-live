@@ -110,6 +110,7 @@ export function resolveTransport(query: QueryParams): Transport {
  * accidentally routed through agent mode.
  */
 export function resolveAgent(query: QueryParams, cfg: UrlBuildConfig): ResolvedAgent {
+  if (query.protocol === "gpt-live") return {};
   const modelParamAbsent = query.model === undefined;
   const agentName = query.agentName || (modelParamAbsent ? cfg.foundryAgentName : undefined);
   const projectName = query.projectName || (modelParamAbsent ? cfg.foundryProjectName : undefined);
@@ -180,8 +181,29 @@ export async function buildAzureUrl(
 
   const transport = resolveTransport(query);
   const mode = resolveMode(query, cfg);
-  const apiVersion = resolveApiVersion(query, cfg, transport);
-  const path = transport === "webrtc" ? REALTIME_CALLS_PATH : REALTIME_PATH;
+  const live = query.protocol === "gpt-live";
+  if (query.protocol !== undefined && !live) {
+    throw new ProxyRequestError("Unknown voice protocol");
+  }
+  if (
+    live &&
+    (transport !== "websocket" ||
+      query.agentName ||
+      query.profile ||
+      query.model ||
+      query.foundryResourceOverride ||
+      (query.apiVersion && query.apiVersion !== "v1"))
+  ) {
+    throw new ProxyRequestError(
+      "GPT-Live requires WebSocket v1 and selects its model in session.start"
+    );
+  }
+  const apiVersion = live ? "v1" : resolveApiVersion(query, cfg, transport);
+  const path = live
+    ? "/voice-live/live/sessions"
+    : transport === "webrtc"
+      ? REALTIME_CALLS_PATH
+      : REALTIME_PATH;
   const origin = `wss://${cfg.azureResourceName}.services.ai.azure.com`;
   const params: Array<[string, string]> = [["api-version", apiVersion]];
 
@@ -245,7 +267,7 @@ export async function buildAzureUrl(
       "profile (BYOM) requires the model parameter set to the deployment name"
     );
   }
-  params.push(["model", query.model || DEFAULT_MODEL]);
+  if (!live) params.push(["model", query.model || DEFAULT_MODEL]);
   if (query.profile) {
     params.push(["profile", query.profile]);
   }

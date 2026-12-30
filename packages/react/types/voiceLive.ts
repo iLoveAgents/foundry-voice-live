@@ -45,6 +45,19 @@ export type {
 // MODEL & CONNECTION
 // ============================================================================
 
+export const GPT_REALTIME_MODELS = [
+  'gpt-realtime',
+  'gpt-realtime-mini',
+  'gpt-realtime-datazone',
+  'gpt-realtime-regional',
+  'gpt-realtime-1.5',
+  'gpt-realtime-1.5-datazone',
+  'gpt-realtime-2.1',
+  'gpt-realtime-2.1-mini',
+  'gpt-realtime-2.1-datazone',
+  'gpt-realtime-2.1-regional',
+] as const;
+
 /**
  * Known Voice Live models with their pricing tiers
  */
@@ -55,14 +68,13 @@ export type KnownVoiceLiveModel =
   | 'gpt-5.2'
   | 'gpt-5.1'
   // Pro tier - Best quality
-  | 'gpt-realtime' // Native audio, best quality
+  | (typeof GPT_REALTIME_MODELS)[number]
   | 'azure-realtime' // Azure native speech-to-speech (GA 2026-07-15); use with 'azure-realtime-native' voices
   | 'gpt-4o' // Azure STT/TTS
   | 'gpt-4.1' // Azure STT/TTS
   | 'gpt-5' // Azure STT/TTS
   | 'gpt-5-chat' // Azure STT/TTS
   // Basic tier
-  | 'gpt-realtime-mini' // Native audio
   | 'gpt-4o-mini' // Azure STT/TTS
   | 'gpt-4.1-mini' // Azure STT/TTS
   | 'gpt-5-mini' // Azure STT/TTS
@@ -587,16 +599,38 @@ export type StandardVoice = (typeof OPENAI_VOICES)[number];
  */
 export const AZURE_REALTIME_NATIVE_VOICES = [
   'aarti',
+  'alvaro',
   'andrew',
+  'antonio',
   'ava',
+  'clara',
+  'dalia',
   'denise',
+  'diego',
   'diya',
   'elsa',
+  'emma',
   'florian',
   'francisca',
+  'hyunsu',
+  'jorge',
+  'keita',
+  'liam',
   'meera',
-  'ximena',
+  'nanami',
+  'natasha',
+  'niwat',
+  'premwadee',
+  'rayn',
+  'remy',
+  'seraphina',
+  'sonia',
+  'sunhi',
+  'sylvie',
+  'thierry',
+  'william',
   'xiaoxiao',
+  'ximena',
   'yunxi',
 ] as const;
 

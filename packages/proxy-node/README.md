@@ -1,5 +1,7 @@
 # Azure AI Foundry Voice Live Proxy
 
+For managed GPT-Live, connect to `/ws?protocol=gpt-live`. The proxy selects `/voice-live/live/sessions?api-version=v1` and uses standard header authentication. Send the model in the first `session.start` frame. When Azure CLI has accounts in multiple tenants, set `AZURE_TENANT_ID` in the proxy environment to the Foundry resource tenant.
+
 [![npm version](https://img.shields.io/npm/v/@iloveagents/foundry-voice-live-proxy-node.svg)](https://www.npmjs.com/package/@iloveagents/foundry-voice-live-proxy-node)
 [![CI](https://github.com/iLoveAgents/foundry-voice-live/actions/workflows/ci.yml/badge.svg)](https://github.com/iLoveAgents/foundry-voice-live/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

@@ -18,7 +18,7 @@ import type {
   StandardVoice,
   Tool,
 } from '../types/voiceLive';
-import { OPENAI_VOICES } from '../types/voiceLive';
+import { GPT_REALTIME_MODELS, OPENAI_VOICES } from '../types/voiceLive';
 
 /**
  * Default session configuration
@@ -69,15 +69,10 @@ export const DEFAULT_SESSION_CONFIG: VoiceLiveSessionConfig = {
 };
 
 /** Native-audio models that do not support interim responses / cascaded-only features */
-const NATIVE_AUDIO_MODELS = [
-  'gpt-realtime',
-  'gpt-realtime-mini',
-  'phi4-mm-realtime',
-  'azure-realtime',
-];
+const NATIVE_AUDIO_MODELS = [...GPT_REALTIME_MODELS, 'phi4-mm-realtime', 'azure-realtime'];
 
 /** Models that support OpenAI `semantic_vad` and near/far-field noise reduction */
-const OPENAI_REALTIME_MODELS = ['gpt-realtime', 'gpt-realtime-mini'];
+const OPENAI_REALTIME_MODELS: readonly string[] = GPT_REALTIME_MODELS;
 
 /** What the configured model can do, as far as the compatibility checks care */
 interface ModelFamily {

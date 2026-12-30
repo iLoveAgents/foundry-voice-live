@@ -9,6 +9,12 @@ interface SampleInfo {
 const samples: Record<string, SampleInfo[]> = {
   'Voice Examples': [
     {
+      path: '/gpt-live',
+      title: 'GPT-Live · Full duplex',
+      description:
+        'Talk over the assistant, change direction mid-sentence and follow live captions.',
+    },
+    {
       path: '/current-capabilities',
       title: 'Streaming Text',
       description: 'Incremental text input, native Azure voices, MAI transcription, and tools',
@@ -20,8 +26,8 @@ const samples: Record<string, SampleInfo[]> = {
     },
     {
       path: '/voice-basic',
-      title: 'Basic Voice Chat',
-      description: 'Minimal setup with auto-start microphone',
+      title: 'GPT Realtime 2.1',
+      description: 'Compare Realtime 2.1, 2.1 mini and the original Realtime with Marin',
     },
     {
       path: '/voice-advanced',
@@ -36,7 +42,7 @@ const samples: Record<string, SampleInfo[]> = {
     {
       path: '/azure-realtime',
       title: 'Azure Realtime Voices',
-      description: 'azure-realtime model with native voices — ~100 ms lower latency',
+      description: 'Try 34 native voices, including Florian and Seraphina in German',
     },
     {
       path: '/byom',

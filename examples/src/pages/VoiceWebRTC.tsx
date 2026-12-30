@@ -60,7 +60,7 @@ export function VoiceWebRTC(): JSX.Element {
     // Direct with the dev API key, or through the proxy when no key is configured.
     // Preview transport: RTP audio + WebSocket control channel (the SDK appends
     // `transport=webrtc` to the proxy URL); apiVersion defaults to DEFAULT_WEBRTC_API_VERSION.
-    connection: directOrProxyConnection({ model: 'gpt-realtime', transport: 'webrtc' }),
+    connection: directOrProxyConnection({ model: 'gpt-realtime-2.1', transport: 'webrtc' }),
     session: sessionConfig()
       .instructions('You are a helpful assistant. Keep responses brief and friendly.')
       .voice({ name: 'en-US-AvaMultilingualNeural', type: 'azure-standard' })
@@ -187,7 +187,7 @@ export function VoiceWebRTC(): JSX.Element {
 
       <ConfigPanel title="Transport">
         <ConfigItem label="Transport" value={transport} />
-        <ConfigItem label="Model" value="gpt-realtime (default)" />
+        <ConfigItem label="Model" value="gpt-realtime-2.1 (default)" />
         <ConfigItem label="API version" value={DEFAULT_WEBRTC_API_VERSION} />
         <ConfigItem
           label="Session expires"

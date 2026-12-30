@@ -32,6 +32,7 @@ export type Transport = "websocket" | "webrtc";
  * - Standard mode: Otherwise (or if model param is present)
  */
 export interface QueryParams {
+  protocol?: "gpt-live";
   /** Model name for standard mode (default: gpt-realtime) */
   model?: string;
   /** MSAL Bearer token for authentication (or auto-acquired via DefaultAzureCredential) */

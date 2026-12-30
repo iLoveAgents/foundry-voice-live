@@ -196,7 +196,7 @@ let credential: DefaultAzureCredential | null = null;
  */
 async function getEntraToken(): Promise<string> {
   if (!credential) {
-    credential = new DefaultAzureCredential();
+    credential = new DefaultAzureCredential({ tenantId: process.env.AZURE_TENANT_ID });
   }
   try {
     const response = await credential.getToken(ENTRA_SCOPE);
@@ -339,7 +339,7 @@ async function connectToAzure(
   });
 
   const { agentName, projectName, source } = resolveAgent(query, config);
-  const model = mode === "standard" ? query.model || DEFAULT_MODEL : undefined;
+  const model = mode === "standard" ? query.protocol || query.model || DEFAULT_MODEL : undefined;
   logger.info(
     // Keep the message constant — `query.profile` is user-controlled, so interpolating it invites
     // log forging. The value travels in the structured `profile` field below.
@@ -506,7 +506,7 @@ app.ws("/ws", async (ws, req) => {
   const forwardToAzure = (text: string): void => {
     const type = extractEventType(text);
     // Skip logging audio buffer messages to reduce console spam
-    if (type !== "input_audio_buffer.append") {
+    if (type !== "input_audio_buffer.append" && type !== "session.input_audio.append") {
       logger.info(`[Proxy] Browser → Azure: ${type ?? "(unknown type)"}`, {
         direction: "client-to-azure",
         messageType: type,
@@ -572,7 +572,12 @@ app.ws("/ws", async (ws, req) => {
     }
 
     // Skip logging high-frequency messages to reduce console spam
-    const SKIP_LOG_TYPES = new Set(["response.audio.delta", "response.audio_transcript.delta"]);
+    const SKIP_LOG_TYPES = new Set([
+      "response.audio.delta",
+      "response.audio_transcript.delta",
+      "session.output_audio.delta",
+      "session.output_transcript.delta",
+    ]);
 
     azureWs.on("message", (msg) => {
       const text = msg.toString("utf8");

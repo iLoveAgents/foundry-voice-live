@@ -13,15 +13,21 @@ import { directOrProxyConnection } from '../lib/connection';
 export function VoiceOnlyBasic(): JSX.Element {
   const [error, setError] = useState<string | null>(null);
 
-  // Create Voice Live configuration
+  const [model, setModel] = useState('gpt-realtime-2.1');
   const config = createVoiceLiveConfig({
-    // Direct with the dev API key when configured, otherwise through the proxy (keyless)
-    connection: directOrProxyConnection(),
+    connection: directOrProxyConnection({ model }),
+    session: { voice: { type: 'openai', name: 'marin' } },
     logLevel: 'debug', // trace every event in the dev console (default: 'warn')
   });
 
   // Voice Live hook - mic capture is integrated and auto-starts!
-  const { connect, disconnect, connectionState, audioStream } = useVoiceLive(config);
+  const {
+    connect,
+    disconnect,
+    connectionState,
+    audioStream,
+    error: sessionError,
+  } = useVoiceLive(config);
 
   // Ref for audio playback
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -50,22 +56,32 @@ export function VoiceOnlyBasic(): JSX.Element {
     setError(null);
   };
 
-  const isConnected = connectionState === 'connected';
-
   return (
     <SampleLayout
       title="Basic Voice Chat"
       description="Simple voice conversation with auto-start microphone and minimal configuration."
     >
-      <ErrorPanel error={error} />
+      <ErrorPanel error={error || sessionError} />
+      <label>
+        Model{' '}
+        <select
+          value={model}
+          disabled={connectionState !== 'disconnected'}
+          onChange={(event) => setModel(event.target.value)}
+        >
+          <option>gpt-realtime-2.1</option>
+          <option>gpt-realtime-2.1-mini</option>
+          <option>gpt-realtime</option>
+        </select>
+      </label>
 
       <StatusBadge status={connectionState} />
 
       <ControlGroup>
-        <button onClick={handleStart} disabled={isConnected}>
+        <button onClick={handleStart} disabled={connectionState !== 'disconnected'}>
           Start Conversation
         </button>
-        <button onClick={handleStop} disabled={!isConnected}>
+        <button onClick={handleStop} disabled={connectionState === 'disconnected'}>
           Stop
         </button>
       </ControlGroup>
