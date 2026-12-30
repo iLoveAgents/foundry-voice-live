@@ -86,3 +86,35 @@ All pages pass `logLevel: 'debug'` to `useVoiceLive` so every event shows up in 
 ## License
 
 Examples are MIT licensed. Note that Live2D models have their own licensing terms - see [Live2D License](https://www.live2d.com/en/terms/live2d-free-material-license-agreement/).
+
+## GPT-Live + AG-UI
+
+Start the configured Foundry proxy with `just dev-proxy` and the examples with
+`just dev-examples` from the repository root in separate terminals. Open
+[GPT-Live + AG-UI](http://localhost:3001/agui-gpt-live), start a conversation and
+ask a short question. **Ask for local time** sends a typed turn through the same
+agent. Expand a call in the inspector to see its arguments, status, duration and result.
+
+Try “Switch to dark mode”, “Make the background blue”, “Create a shopping list with
+milk and butter”, then “Add bread”. The checkboxes are local to the page. The revenue
+chart uses sample data. Weather requests send fixed city coordinates to Open-Meteo
+for Munich, Berlin, Hamburg, London or Paris.
+
+### Live browser test
+
+This opt-in test uses a real Azure session and incurs usage charges. It requires
+FFmpeg, Playwright and Chromium. Run from the repository root with both servers
+running. The following installs the browser tools outside the workspace.
+
+```sh
+tools_dir=$(mktemp -d)
+npm install --prefix "$tools_dir" playwright
+"$tools_dir/node_modules/.bin/playwright" install chromium
+NODE_PATH="$tools_dir/node_modules" node examples/scripts/gpt-live-agui.cjs
+```
+
+Chromium sends the bundled Marin preview as microphone input. The test checks the
+agent transcript, incoming audio, mute control, all seven tools, rendered cards,
+completed runs and disconnect. Set `GPT_LIVE_SAMPLE` to another short
+recording, `BASE_URL` to another examples origin or `CHROMIUM_EXECUTABLE_PATH`
+to a local Chromium executable.

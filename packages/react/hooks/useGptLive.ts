@@ -3,10 +3,27 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { OutputAudioGraph, PcmPlayer } from '../core/audioOutput';
 import { Scope } from '../core/lifecycle';
 import { WebSocketTransport } from '../core/transports/websocketTransport';
+import type { FunctionTool, ToolResult } from '../types/voiceLive';
 import { arrayBufferToBase64 } from '../utils/audioHelpers';
 import { useAudioCapture } from './useAudioCapture';
 
+export type GptLiveActivity =
+  | { type: 'started'; model: string }
+  | { type: 'transcript'; role: 'user' | 'assistant'; delta: string }
+  | { type: 'tool'; name: string; args: string; callId: string }
+  | { type: 'tool_result'; callId: string; output: string };
+
+interface LiveFunctionCall {
+  type: 'function_call';
+  call_id: string;
+  name: string;
+  arguments: string;
+}
+
 export interface GptLiveOptions {
+  onActivity?: (activity: GptLiveActivity) => void;
+  tools?: FunctionTool[];
+  toolExecutor?: (name: string, args: string, callId: string) => ToolResult | Promise<ToolResult>;
   /** Browser-facing WebSocket endpoint, e.g. ws://localhost:8080/ws */
   proxyUrl: string;
   model?: 'gpt-live-1' | 'gpt-live-1-datazone';
@@ -20,6 +37,8 @@ export interface GptLiveSession {
   connect: () => Promise<void>;
   disconnect: () => void;
   toggleMute: () => void;
+  sendText: (text: string) => void;
+  stopPlayback: () => void;
   isMuted: boolean;
   transcript: string;
   usageSeconds: number | null;
@@ -37,6 +56,8 @@ interface ActiveSession {
 
 /** Managed GPT-Live v1. Capture and playback run concurrently for the entire session. */
 export function useGptLive(options: GptLiveOptions): GptLiveSession {
+  const callbacks = useRef(options);
+  callbacks.current = options;
   const active = useRef<ActiveSession | null>(null);
   const [connectionState, setState] = useState<GptLiveSession['connectionState']>('disconnected');
   const [error, setError] = useState<string | null>(null);
@@ -107,6 +128,44 @@ export function useGptLive(options: GptLiveOptions): GptLiveSession {
       },
     };
     active.current = session;
+    const notify = (activity: GptLiveActivity): void => {
+      try {
+        callbacks.current.onActivity?.(activity);
+      } catch (error) {
+        console.error('[GPT-Live] Activity handler failed', error);
+      }
+    };
+    // Azure sends completed function items inside response.event. Its final
+    // response.completed can have an empty output array, even for tool calls.
+    const batches = new Map<string, LiveFunctionCall[]>();
+    const seen = new Set<string>();
+    const ready = (): boolean => scope.isActive && session.phase === 'connected';
+    const execute = async (calls: LiveFunctionCall[]): Promise<void> => {
+      for (const call of calls) {
+        if (!ready()) return;
+        const { name, arguments: args, call_id: callId } = call;
+        notify({ type: 'tool', name, args, callId });
+        if (!ready()) return;
+        let output: string;
+        try {
+          const executor = callbacks.current.toolExecutor;
+          if (!executor || !options.tools?.some((tool) => tool.name === name)) {
+            throw new Error('Unknown tool');
+          }
+          const result = await executor(name, args, callId);
+          output = typeof result === 'string' ? result : JSON.stringify(result);
+        } catch {
+          output = JSON.stringify({ error: 'Tool execution failed' });
+        }
+        if (!ready()) return;
+        session.send({
+          type: 'response.item.create',
+          item: { type: 'function_call_output', call_id: callId, output },
+        });
+        if (ready()) notify({ type: 'tool_result', callId, output });
+      }
+      if (ready()) session.send({ type: 'response.create' });
+    };
     const transport = new WebSocketTransport({
       onOpen: () =>
         session.send({
@@ -117,7 +176,7 @@ export function useGptLive(options: GptLiveOptions): GptLiveSession {
             audio: { output: { voice: options.voice ?? 'marin' } },
             delegation: {
               type: 'responses',
-              responses: { model: options.delegationModel ?? 'gpt-6.1-sol' },
+              responses: { tools: options.tools, model: options.delegationModel ?? 'gpt-6.1-sol' },
             },
           },
         }),
@@ -126,6 +185,8 @@ export function useGptLive(options: GptLiveOptions): GptLiveSession {
         const frame: {
           type: string;
           delta?: unknown;
+          delegation_id?: string;
+          event?: { type: string; item?: LiveFunctionCall };
           error?: { message?: string };
           usage?: { seconds?: number };
         } = event;
@@ -138,11 +199,39 @@ export function useGptLive(options: GptLiveOptions): GptLiveSession {
           clearTimeout(timeout);
           session.phase = 'connected';
           setState('connected');
+          notify({ type: 'started', model: options.model ?? 'gpt-live-1' });
+        } else if (ready() && frame.type === 'response.event' && frame.delegation_id) {
+          const id = frame.delegation_id;
+          const nested = frame.event;
+          const item = nested?.item;
+          if (
+            nested?.type === 'response.output_item.done' &&
+            item?.type === 'function_call' &&
+            item.call_id &&
+            !seen.has(item.call_id)
+          ) {
+            seen.add(item.call_id);
+            const calls = batches.get(id) ?? [];
+            calls.push(item);
+            batches.set(id, calls);
+          } else if (nested?.type === 'response.completed') {
+            const calls = batches.get(id);
+            batches.delete(id);
+            if (calls) void execute(calls);
+          } else if (
+            nested &&
+            ['response.failed', 'response.cancelled', 'response.incomplete'].includes(nested.type)
+          ) {
+            batches.delete(id);
+          }
         } else if (session.phase === 'connected' && typeof frame.delta === 'string') {
           const delta = frame.delta;
           if (frame.type === 'session.output_audio.delta') void player.enqueue(delta);
           if (frame.type === 'session.output_transcript.delta') {
             setTranscript((previous) => (previous + delta).slice(-16000));
+            notify({ type: 'transcript', role: 'assistant', delta });
+          } else if (frame.type === 'session.input_transcript.delta') {
+            notify({ type: 'transcript', role: 'user', delta });
           }
         }
       },
@@ -185,6 +274,22 @@ export function useGptLive(options: GptLiveOptions): GptLiveSession {
     session.send({ type: 'session.close' });
   }, [stopCapture]);
 
+  const sendText = useCallback((text: string): void => {
+    const session = active.current;
+    if (session?.phase !== 'connected' || !text.trim()) return;
+    session.send({
+      type: 'response.item.create',
+      item: {
+        type: 'message',
+        role: 'user',
+        content: [{ type: 'input_text', text }],
+      },
+    });
+    if (session.scope.isActive) session.send({ type: 'response.create' });
+  }, []);
+
+  const stopPlayback = useCallback((): void => active.current?.stopPlayback(), []);
+
   const toggleMute = useCallback((): void => {
     const session = active.current;
     if (session?.phase !== 'connected') return;
@@ -198,6 +303,8 @@ export function useGptLive(options: GptLiveOptions): GptLiveSession {
     disconnect,
     isMuted,
     toggleMute,
+    sendText,
+    stopPlayback,
     error,
     transcript,
     usageSeconds,
