@@ -210,7 +210,7 @@ async function observeRun(
     state: {},
     forwardedProps: {},
     ...(input.parentRunId ? { parentRunId: input.parentRunId } : {}),
-  } as RunAgentInput;
+  };
 
   const events: BaseEvent[] = [];
   const eventTypes: EventType[] = [];

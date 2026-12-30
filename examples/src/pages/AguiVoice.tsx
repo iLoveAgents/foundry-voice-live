@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { contentToText } from '@ag-ui/core';
 import { createVoiceLiveConfig } from '@iloveagents/foundry-voice-live-react';
 import {
   useVoiceLiveAgent,
@@ -83,13 +84,12 @@ export function AguiVoice(): JSX.Element {
   const connected = voice.connectionState === 'connected';
   const vs = (view.state.voice ?? {}) as VoiceStateShape;
 
-  const transcripts: TranscriptEntry[] = view.messages
-    .filter((m) => (m.role === 'user' || m.role === 'assistant') && messageText(m).trim())
-    .map((m) => ({
-      role: m.role as 'user' | 'assistant',
-      text: messageText(m),
-      isFinal: true,
-    }));
+  const transcripts: TranscriptEntry[] = [];
+  for (const message of view.messages) {
+    if (message.role !== 'user' && message.role !== 'assistant') continue;
+    const text = contentToText(message.content);
+    if (text.trim()) transcripts.push({ role: message.role, text, isFinal: true });
+  }
 
   const handleType = (text: string): void => {
     // Drive the agent's typed-turn path: it forwards to the wire and streams the answer back.
@@ -268,10 +268,9 @@ export function useAgentView(agent: VoiceLiveAgent): AgentView {
       onRunFailed: () => force(),
     });
     const stream = agent.events$.subscribe((e) => {
-      const type = (e as { type?: string }).type ?? 'UNKNOWN';
       rawRef.current = [
         ...rawRef.current.slice(-300),
-        { n: ++nRef.current, type, detail: eventDetail(e) },
+        { n: ++nRef.current, type: e.type, detail: eventDetail(e) },
       ];
       force();
     });
@@ -291,10 +290,6 @@ function eventDetail(e: unknown): string {
   if (ev.toolCallName) return ev.toolCallName;
   if (ev.messageId) return ev.messageId;
   return '';
-}
-
-function messageText(m: { content?: unknown }): string {
-  return typeof m.content === 'string' ? m.content : '';
 }
 
 function SessionStateChip({ state }: { state: string }): JSX.Element {

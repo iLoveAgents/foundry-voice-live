@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { EventType } from '@ag-ui/core';
+import { EventType, PROTOCOL_VERSION } from '@ag-ui/core';
 import type { BaseEvent } from '@ag-ui/core';
 import { VoiceLiveAguiMapper } from './mapper';
 import { sequentialIds } from './ids';
@@ -477,10 +477,9 @@ describe('VoiceLiveAguiMapper — barge-in, cancel, error', () => {
     expect(ofType(failed, EventType.RUN_ERROR)).toHaveLength(1);
     const err = first(failed, EventType.RUN_ERROR);
     expect(err.message).toBe('boom');
-    // RUN_ERROR carries runId/threadId like the other run lifecycle events, so a consumer can
-    // correlate it to the run it saw start.
-    expect(err.runId).toBe(first(failed, EventType.RUN_STARTED).runId);
-    expect(err.threadId).toBe('thread-1');
+    const started = first(failed, EventType.RUN_STARTED);
+    expect(started.protocolVersion).toBe(PROTOCOL_VERSION);
+    expect(err.metadata).toEqual({ runId: started.runId, threadId: 'thread-1' });
   });
 });
 

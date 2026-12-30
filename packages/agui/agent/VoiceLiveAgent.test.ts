@@ -9,8 +9,8 @@
  *     already added it, exactly as `HttpAgent` assumes.
  */
 
-import { describe, it, expect } from 'vitest';
-import { EventType } from '@ag-ui/core';
+import { describe, it, expect, vi } from 'vitest';
+import { EventType, PROTOCOL_VERSION } from '@ag-ui/core';
 import type { BaseEvent } from '@ag-ui/core';
 import { VoiceLiveAgent } from './VoiceLiveAgent';
 import { verifyStream } from '../core/verify';
@@ -115,12 +115,25 @@ describe('VoiceLiveAgent', () => {
   it('errors a typed turn cleanly when no voice session is connected', async () => {
     const agent = new VoiceLiveAgent({ threadId: 't5', generateId: seq() });
     agent.addMessage({ id: 'u1', role: 'user', content: 'hi' });
-    const errors: BaseEvent[] = [];
-    agent.events$.subscribe((e) => {
-      if ((e as { type: EventType }).type === EventType.RUN_ERROR) errors.push(e);
-    });
-    await agent.runAgent().catch(() => {});
-    expect(errors).toHaveLength(1);
+    const onRunStartedEvent = vi.fn();
+    const onRunErrorEvent = vi.fn();
+    agent.subscribe({ onRunStartedEvent, onRunErrorEvent });
+
+    await agent.runAgent();
+
+    expect(onRunStartedEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: expect.objectContaining({ protocolVersion: PROTOCOL_VERSION }),
+      })
+    );
+    expect(onRunErrorEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: expect.objectContaining({
+          message: 'Voice session is not connected.',
+          metadata: { threadId: 't5', runId: 'id-1' },
+        }),
+      })
+    );
   });
 
   it('routes a typed runAgent() to the wire even while a voice run is queued (not the pump)', async () => {

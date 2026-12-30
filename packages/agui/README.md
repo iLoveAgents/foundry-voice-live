@@ -14,10 +14,12 @@ doctor/  endpoint conformance + voice-readiness probe (also the CLI bin)
 ## Install
 
 ```bash
-pnpm add @iloveagents/foundry-voice-live-agui @iloveagents/foundry-voice-live-react @ag-ui/client rxjs
+pnpm add @iloveagents/foundry-voice-live-agui @iloveagents/foundry-voice-live-react @ag-ui/client@^1.0.9 rxjs zod@^4.6.6
 ```
 
-`@ag-ui/client`, `rxjs`, `react`, and the Voice Live React SDK are peer dependencies (kept as singletons so rxjs observables and `instanceof` checks interoperate).
+`@ag-ui/client`, `rxjs`, `react`, and the Voice Live React SDK are peer dependencies (kept as singletons so rxjs observables and `instanceof` checks interoperate). The AG-UI client uses the app's Zod peer to validate events.
+
+The bridge emits AG-UI protocol 1.0. Read correlation IDs on `RUN_ERROR` from `event.metadata.threadId` and `event.metadata.runId`.
 
 ## Use it in React
 
@@ -79,11 +81,11 @@ MIT
 
 Run `just dev-proxy` and `just dev-examples`, then open [AG-UI Voice](http://localhost:3001/agui-voice). Choose WebSocket or WebRTC, start the conversation, and type “What time is it?” to see the tool events and result in the AG-UI stream. Enable the microphone explicitly to speak. Offline simulation is available while disconnected.
 
-The binding gates typed turns on full session readiness, forwards automatic and manual tool results, discards asynchronous executor results from ended sessions, and detaches the bridge on unmount. It requires Voice Live React SDK 0.7.0 or later.
+The binding gates typed turns on full session readiness, forwards automatic and manual tool results, discards asynchronous executor results from ended sessions, and detaches the bridge on unmount. It requires Voice Live React SDK 0.9.0 or later.
 
 ## GPT-Live sessions
 
-Use the matching React SDK and bridge from this workspace. The
+Install version 0.9.0 or later of the React SDK and bridge together. The
 [GPT-Live example](../../examples/src/pages/AguiGptLive.tsx) renders the agent's
 messages and events and implements a local clock tool.
 
