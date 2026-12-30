@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { Link } from 'react-router-dom';
 import { useGptLive, type GptLiveOptions } from '@iloveagents/foundry-voice-live-react';
 
 import { ControlGroup, ErrorPanel, SampleLayout, Section, StatusBadge } from '../components';
@@ -132,6 +133,7 @@ export function GptLive(): JSX.Element {
           {live.transcript || (connected ? 'Listening…' : '')}
         </div>
       </Section>
+      <Link to="/agui-gpt-live">Try GPT-Live with AG-UI and tool calling →</Link>
       <Section title="Session settings">
         <ControlGroup>
           <label>

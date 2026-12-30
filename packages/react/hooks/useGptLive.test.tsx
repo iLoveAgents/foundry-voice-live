@@ -96,3 +96,66 @@ it('ends the session if the input device disappears', async () => {
   expect(ws.readyState).toBe(FakeWebSocket.CLOSED);
   expect(result.current.error).toBe('Microphone disconnected');
 });
+
+it.each([true, false])(
+  'deduplicates delegated calls and guards late results (disconnect=%s)',
+  async (disconnect) => {
+    let resolve!: (value: string) => void;
+    const toolExecutor = vi.fn(
+      () =>
+        new Promise<string>((done) => {
+          resolve = done;
+        })
+    );
+    const onActivity = vi.fn();
+    const { result } = renderHook(() =>
+      useGptLive({
+        ...options,
+        tools: [
+          {
+            type: 'function',
+            name: 'clock',
+            description: 'Time',
+            parameters: { type: 'object', properties: {} },
+          },
+        ],
+        toolExecutor,
+        onActivity,
+      })
+    );
+    await act(async () => result.current.connect());
+    const ws = FakeWebSocket.instances[0]!;
+    act(() => {
+      ws.open();
+      ws.receive({ type: 'session.started' });
+      result.current.sendText('Time?');
+      ws.receive({ type: 'session.input_transcript.delta', delta: 'Hello' });
+      const frame = { type: 'response.event', delegation_id: 'd' };
+      const call = {
+        ...frame,
+        event: {
+          type: 'response.output_item.done',
+          item: { type: 'function_call', name: 'clock', arguments: '{}', call_id: 'c' },
+        },
+      };
+      ws.receive(call);
+      ws.receive(call);
+      ws.receive({ ...frame, event: { type: 'response.completed' } });
+      if (disconnect) result.current.disconnect();
+    });
+    expect(ws.sent[1].item.content).toEqual([{ type: 'input_text', text: 'Time?' }]);
+    expect(ws.sent[2].type).toBe('response.create');
+    expect(onActivity).toHaveBeenCalledWith({ type: 'transcript', role: 'user', delta: 'Hello' });
+    expect(toolExecutor).toHaveBeenCalledTimes(1);
+    await act(async () => resolve('noon'));
+    if (disconnect) expect(ws.sent.slice(3)).toEqual([{ type: 'session.close' }]);
+    else
+      expect(ws.sent.slice(3)).toEqual([
+        {
+          type: 'response.item.create',
+          item: { type: 'function_call_output', call_id: 'c', output: 'noon' },
+        },
+        { type: 'response.create' },
+      ]);
+  }
+);

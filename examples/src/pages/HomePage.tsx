@@ -122,6 +122,12 @@ const samples: Record<string, SampleInfo[]> = {
       description: 'Server-side MCP tools with an approval flow',
     },
     {
+      path: '/agui-gpt-live',
+      title: 'GPT-Live + AG-UI',
+      description:
+        'Voice-controlled shopping list, weather, themes, charts and a live tool inspector',
+    },
+    {
       path: '/agui-voice',
       title: 'AG-UI Voice',
       description: 'Bridge a voice session to the AG-UI protocol, rendered with plain React',

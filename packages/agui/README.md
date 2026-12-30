@@ -80,3 +80,37 @@ MIT
 Run `just dev-proxy` and `just dev-examples`, then open [AG-UI Voice](http://localhost:3001/agui-voice). Choose WebSocket or WebRTC, start the conversation, and type “What time is it?” to see the tool events and result in the AG-UI stream. Enable the microphone explicitly to speak. Offline simulation is available while disconnected.
 
 The binding gates typed turns on full session readiness, forwards automatic and manual tool results, discards asynchronous executor results from ended sessions, and detaches the bridge on unmount. It requires Voice Live React SDK 0.7.0 or later.
+
+## GPT-Live sessions
+
+Use the matching React SDK and bridge from this workspace. The
+[GPT-Live example](../../examples/src/pages/AguiGptLive.tsx) renders the agent's
+messages and events and implements a local clock tool.
+
+```tsx
+import {
+  useGptLiveAgentBinding,
+  useVoiceLiveAgent,
+} from '@iloveagents/foundry-voice-live-agui/react';
+
+function Conversation() {
+  const agent = useVoiceLiveAgent({ threadId: 'live' });
+  const live = useGptLiveAgentBinding(agent, {
+    proxyUrl: 'ws://localhost:8080/ws',
+    voice: 'marin',
+  });
+  return live.connectionState === 'disconnected' ? (
+    <button onClick={live.connect}>Start</button>
+  ) : (
+    <button onClick={live.disconnect}>Stop</button>
+  );
+}
+```
+
+The binding uses the GPT-Live WebSocket protocol. For typed input, add a user
+message with `agent.addMessage` and call `agent.runAgent()`. Spoken turns start
+automatically. GPT-Live streams continuous transcript fragments, so the binding
+infers run boundaries from a speaker change or 1.5 seconds of assistant transcript
+silence. After a tool result it waits up to 10 seconds for a follow-up. Long pauses
+can split a reply into multiple runs. Cancelling stops local playback and closes
+the agent run. The remote session continues until disconnect.

@@ -19,7 +19,9 @@ let restore: () => void;
 
 beforeEach(() => {
   restore = installBrowserFakes();
-  vi.useFakeTimers({ shouldAdvanceTime: true });
+  // Advance retries only through explicit timer steps. Wall time can otherwise
+  // race the 10 ms retry boundaries when the test workers are busy.
+  vi.useFakeTimers();
 });
 
 afterEach(() => {

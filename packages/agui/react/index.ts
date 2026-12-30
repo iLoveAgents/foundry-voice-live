@@ -5,6 +5,7 @@
  * runs the Voice Live session and streams it into that agent. Requires `react` and
  * `@iloveagents/foundry-voice-live-react` as peer dependencies.
  */
+export { useGptLiveAgentBinding } from './useGptLiveAgentBinding';
 export { useVoiceLiveAgent } from './useVoiceLiveAgent';
 export { useVoiceLiveAgentBinding } from './useVoiceLiveAgentBinding';
 export type { UseVoiceLiveAgentBindingOptions } from './useVoiceLiveAgentBinding';
