@@ -25,14 +25,21 @@
   },
   "packageManager": "pnpm@9.15.0",
   "devDependencies": {
-    "lefthook": "^2.2.2"
+    "lefthook": "^2.3.3"
   },
   "pnpm": {
     "overrides": {
       "pixi-live2d-display>gh-pages": "^6.3.0",
       "minimatch@>=9 <11": "^11.0.1",
-      "@opentelemetry/api": "1.9.0",
-      "@opentelemetry/instrumentation-http": "^0.222.0"
+      "@opentelemetry/api": "1.9.1",
+      "@opentelemetry/instrumentation-http": "^0.222.0",
+      "applicationinsights>@azure/monitor-opentelemetry-exporter": "1.0.0-beta.47",
+      "express>proxy-addr": "~2.0.8",
+      "cross-spawn@>=7 <7.1.1": "^7.1.1",
+      "url>qs": "^6.16.1",
+      "@types/three>fflate": "~0.6.11",
+      "semver@>=6 <6.3.2": "^6.3.2",
+      "semver@>=7 <7.8.6": "^7.8.6"
     }
   }
 }
