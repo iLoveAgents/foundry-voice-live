@@ -19,9 +19,9 @@
  */
 
 import { AbstractAgent } from '@ag-ui/client';
-import type { RunAgentInput, State } from '@ag-ui/client';
+import { EventType, PROTOCOL_VERSION } from '@ag-ui/core';
+import type { RunAgentInput, State } from '@ag-ui/core';
 import { EMPTY, Observable, ReplaySubject, Subject } from 'rxjs';
-import { EventType } from '@ag-ui/core';
 import { VoiceLiveAguiMapper, initialVoiceState, toAguiState } from '../core';
 import type {
   BaseEvent,
@@ -320,18 +320,17 @@ export class VoiceLiveAgent extends AbstractAgent {
   /** A self-contained run carrying a single error (RUN_STARTED → RUN_ERROR), for typed-turn guards. */
   private errorRun(message: string): Observable<BaseEvent> {
     const runId = this.generateId();
-    const started = {
+    const started: BaseEvent = {
       type: EventType.RUN_STARTED,
       threadId: this.threadId,
       runId,
-    } as unknown as BaseEvent;
-    const errored = {
+      protocolVersion: PROTOCOL_VERSION,
+    };
+    const errored: BaseEvent = {
       type: EventType.RUN_ERROR,
-      // Carry threadId like the mapper's RUN_ERROR so consumers can correlate on all lifecycle events.
-      threadId: this.threadId,
+      metadata: { threadId: this.threadId, runId },
       message,
-      runId,
-    } as unknown as BaseEvent;
+    };
     return new Observable<BaseEvent>((subscriber) => {
       this.events$.next(started);
       this.events$.next(errored);

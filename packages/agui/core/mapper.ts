@@ -7,7 +7,7 @@
  * result through a verifier that mirrors AG-UI's own `verifyEvents`.
  */
 
-import { EventType } from '@ag-ui/core';
+import { EventType, PROTOCOL_VERSION } from '@ag-ui/core';
 import type { BaseEvent } from '@ag-ui/core';
 import { VOICE_CUSTOM_EVENTS } from './customEvents';
 import { toolCallIdFor, toolResultMessageId } from './ids';
@@ -712,7 +712,11 @@ export class VoiceLiveAguiMapper {
         case 'open-run': {
           this.runId = this.generateId();
           events.push(
-            this.base(EventType.RUN_STARTED, { threadId: this.threadId, runId: this.runId })
+            this.base(EventType.RUN_STARTED, {
+              threadId: this.threadId,
+              runId: this.runId,
+              protocolVersion: PROTOCOL_VERSION,
+            })
           );
           runOpened = { runId: this.runId };
           break;
@@ -731,10 +735,8 @@ export class VoiceLiveAguiMapper {
           if (d.reason === 'error') {
             events.push(
               this.base(EventType.RUN_ERROR, {
-                // Carry runId/threadId like RUN_STARTED/RUN_FINISHED so a consumer can correlate the
-                // error to the run it saw start (and match VoiceLiveAgent.errorRun()).
-                threadId: this.threadId,
-                runId,
+                // AG-UI 1.0 preserves extension fields in metadata.
+                metadata: { threadId: this.threadId, runId },
                 message: errorDetail?.message ?? 'Voice Live response failed',
                 code: errorDetail?.code,
               })

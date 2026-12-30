@@ -14,10 +14,12 @@ doctor/  endpoint conformance + voice-readiness probe (also the CLI bin)
 ## Install
 
 ```bash
-pnpm add @iloveagents/foundry-voice-live-agui @iloveagents/foundry-voice-live-react @ag-ui/client rxjs
+pnpm add @iloveagents/foundry-voice-live-agui @iloveagents/foundry-voice-live-react @ag-ui/client@^1.0.9 rxjs zod@^4.6.6
 ```
 
-`@ag-ui/client`, `rxjs`, `react`, and the Voice Live React SDK are peer dependencies (kept as singletons so rxjs observables and `instanceof` checks interoperate).
+`@ag-ui/client`, `rxjs`, `react`, and the Voice Live React SDK are peer dependencies (kept as singletons so rxjs observables and `instanceof` checks interoperate). The AG-UI client uses the app's Zod peer to validate events.
+
+The bridge emits AG-UI protocol 1.0. Read correlation IDs on `RUN_ERROR` from `event.metadata.threadId` and `event.metadata.runId`.
 
 ## Use it in React
 
