@@ -41,7 +41,7 @@ This SDK targets Voice Live API **`2026-07-15` (GA)** and contract-tests its wir
 
 ## Quick Start
 
-> **Region Availability:** The default model (`gpt-realtime`) is only available in **East US 2** and **Sweden Central** regions. Make sure your Azure AI Foundry resource is deployed in one of these regions. See [Microsoft docs](https://learn.microsoft.com/azure/ai-foundry/openai/concepts/models#global-standard-model-availability) for current availability.
+> Check [Voice Live regional availability](https://learn.microsoft.com/azure/ai-services/speech-service/regions?tabs=voice-live) for the model and processing scope you select.
 
 ### Installation
 
@@ -188,6 +188,34 @@ const { connect } = useVoiceLive({
   },
 });
 ```
+
+## GPT-Live (preview)
+
+Use the React hook with the Node proxy for full-duplex conversations. Start the microphone from a user gesture. The hook plays audio through Web Audio and exposes rolling assistant captions.
+
+```tsx
+import { useGptLive } from '@iloveagents/foundry-voice-live-react';
+
+function Conversation() {
+  const live = useGptLive({
+    proxyUrl: 'ws://localhost:8080/ws',
+    model: 'gpt-live-1',
+    voice: 'marin',
+    delegationModel: 'gpt-6.1-sol',
+    instructions: 'Reply briefly in the language you hear.',
+  });
+  return (
+    <>
+      <button onClick={live.connectionState === 'disconnected' ? live.connect : live.disconnect}>
+        {live.connectionState === 'disconnected' ? 'Start' : 'Stop'}
+      </button>
+      <p>{live.error || live.transcript}</p>
+    </>
+  );
+}
+```
+
+The proxy routes `?protocol=gpt-live` to `/voice-live/live/sessions?api-version=v1` with header authentication. The model travels in `session.start`. Muting sends continuous silence and session billing continues. Stop requests final usage in `usageSeconds`. See [Microsoft's GPT-Live guide](https://learn.microsoft.com/azure/ai-services/speech-service/how-to-voice-live-gpt-live) for regional availability and delegation costs.
 
 ## Run Examples
 

@@ -26,6 +26,28 @@ import { useTranscripts } from '../lib/useTranscripts';
  * from the SDK's `AZURE_REALTIME_NATIVE_VOICES`; voices without a hint show the bare name.
  */
 const VOICE_HINTS: Record<string, string> = {
+  alvaro: 'es-ES',
+  antonio: 'pt-BR',
+  clara: 'en-CA',
+  dalia: 'es-MX',
+  diego: 'it-IT',
+  emma: 'en-US',
+  hyunsu: 'ko-KR',
+  jorge: 'es-MX',
+  keita: 'ja-JP',
+  liam: 'en-CA',
+  nanami: 'ja-JP',
+  natasha: 'en-AU',
+  niwat: 'th-TH',
+  premwadee: 'th-TH',
+  rayn: 'en-GB',
+  remy: 'fr-FR',
+  seraphina: 'de-DE',
+  sonia: 'en-GB',
+  sunhi: 'ko-KR',
+  sylvie: 'fr-CA',
+  thierry: 'fr-CA',
+  william: 'en-AU',
   aarti: 'en-IN, female',
   andrew: 'en-US, male',
   ava: 'en-US, female, default',
@@ -56,7 +78,7 @@ function voiceLabel(name: string): string {
 export function AzureRealtime(): JSX.Element {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const [voice, setVoice] = useState<AzureRealtimeNativeVoiceName>('ava');
+  const [voice, setVoice] = useState<AzureRealtimeNativeVoiceName>('seraphina');
   // Accumulates partial and final transcripts
   const { transcripts, onTranscript, clear: clearTranscripts } = useTranscripts();
 
@@ -74,7 +96,9 @@ export function AzureRealtime(): JSX.Element {
     // Direct with the dev API key, or through the proxy when no key is configured
     connection: directOrProxyConnection({ model: 'azure-realtime' }),
     session: sessionConfig()
-      .instructions('You are a helpful assistant. Keep responses brief and friendly.')
+      .instructions(
+        'You are a helpful assistant. Reply in the language you hear. Keep responses brief and friendly.'
+      )
       .azureRealtimeVoice(voice)
       .semanticVAD({ interruptResponse: true })
       .build(),

@@ -11,7 +11,7 @@ export function VoiceProxy(): JSX.Element {
     connection: {
       // Proxy mode: API key secured in backend (VITE_BACKEND_PROXY_URL, default ws://localhost:8080)
       // Mode is auto-detected (standard mode - no agentName/projectName)
-      proxyUrl: proxyWsUrl({ model: 'gpt-realtime' }),
+      proxyUrl: proxyWsUrl({ model: 'gpt-realtime-2.1' }),
     },
     session: {
       instructions: 'You are a helpful assistant. Keep responses brief.',

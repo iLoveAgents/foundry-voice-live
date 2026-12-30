@@ -17,6 +17,7 @@ import { AvatarProxyMSAL } from './pages/AvatarProxyMSAL';
 import { FunctionCalling } from './pages/FunctionCalling';
 import { InterimResponse } from './pages/InterimResponse';
 import { McpTools } from './pages/McpTools';
+import { GptLive } from './pages/GptLive';
 import { AzureRealtime } from './pages/AzureRealtime';
 import { Byom } from './pages/Byom';
 import { AguiVoice } from './pages/AguiVoice';
@@ -81,6 +82,7 @@ function App(): JSX.Element {
           <Route path="/function-calling" element={<FunctionCalling />} />
           <Route path="/interim-response" element={<InterimResponse />} />
           <Route path="/mcp-tools" element={<McpTools />} />
+          <Route path="/gpt-live" element={<GptLive />} />
           <Route path="/azure-realtime" element={<AzureRealtime />} />
           <Route path="/byom" element={<Byom />} />
           <Route path="/agui-voice" element={<AguiVoice />} />

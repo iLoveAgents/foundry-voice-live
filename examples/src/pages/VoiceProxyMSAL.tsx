@@ -25,7 +25,7 @@ export function VoiceProxyMSAL(): JSX.Element {
 
   const config = createVoiceLiveConfig({
     connection: {
-      proxyUrl: proxyWsUrl({ model: 'gpt-realtime' }),
+      proxyUrl: proxyWsUrl({ model: 'gpt-realtime-2.1' }),
       // Not a `token=` in the URL: the SDK calls this on every connect *and reconnect*, so the
       // session never runs on a token that expired while the page was open
       getToken: signedIn ? getToken : undefined,

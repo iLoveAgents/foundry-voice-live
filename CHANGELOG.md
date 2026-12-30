@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.8.0] - 2026-12-30
+
+- React and Node proxy support managed GPT-Live v1 with full-duplex audio, assistant captions, mute, Responses delegation and final session usage.
+- Add GPT Realtime 2.1 model hints and compatibility checks, and expand Azure Realtime to 34 native voices.
+- Add the GPT-Live demo with 13 English audio previews. Playback uses static clips and never opens a microphone or a billed session.
+- Respect the configured Azure tenant when authenticating the proxy with Azure CLI.
+
 ## [0.7.3]
 
 - Reduce the cost of resampling bursts of WebSocket PCM on the audio thread by reusing interpolation coefficients at common sample rates.
