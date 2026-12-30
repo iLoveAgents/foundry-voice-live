@@ -8,7 +8,12 @@
  */
 
 // ==================== Hooks ====================
-export { useGptLive, type GptLiveOptions, type GptLiveSession } from './hooks/useGptLive';
+export {
+  useGptLive,
+  type GptLiveActivity,
+  type GptLiveOptions,
+  type GptLiveSession,
+} from './hooks/useGptLive';
 export { useAudioCapture } from './hooks/useAudioCapture';
 export { useVoiceLive, CLIENT_CONFIG_WARNING_CODE } from './hooks/useVoiceLive';
 

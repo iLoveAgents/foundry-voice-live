@@ -255,7 +255,7 @@ interface AgentView {
 }
 
 /** Mirror the agent's AG-UI state into React: re-render on message/state change; tail the event stream. */
-function useAgentView(agent: VoiceLiveAgent): AgentView {
+export function useAgentView(agent: VoiceLiveAgent): AgentView {
   const [, force] = useReducer((n: number) => n + 1, 0);
   const rawRef = useRef<RawEvent[]>([]);
   const nRef = useRef(0);

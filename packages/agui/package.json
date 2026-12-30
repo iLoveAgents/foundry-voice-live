@@ -1,6 +1,6 @@
 {
   "name": "@iloveagents/foundry-voice-live-agui",
-  "version": "0.7.0",
+  "version": "0.9.0",
   "description": "AG-UI protocol bridge for Microsoft Foundry Voice Live: render a live voice session in CopilotKit or any AG-UI frontend, and verify AG-UI backends for voice readiness.",
   "keywords": [
     "ag-ui",
@@ -101,7 +101,7 @@
   },
   "peerDependencies": {
     "@ag-ui/client": "^1.0.9",
-    "@iloveagents/foundry-voice-live-react": ">=0.7.0",
+    "@iloveagents/foundry-voice-live-react": ">=0.9.0",
     "react": ">=16.8.0",
     "rxjs": "^7.8.0",
     "zod": "^4.6.6"

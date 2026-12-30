@@ -1,0 +1,75 @@
+.live-demo {
+  background: white;
+  border-radius: 20px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.live-demo[data-theme='dark'],
+.live-demo[data-colored='true'] {
+  --text-primary: #f5f8ff;
+  --text-secondary: #e4ecfc;
+  --brand-primary: #b2d8ff;
+  --bg-primary: #162032;
+  --bg-secondary: #253348;
+  background: #101827;
+  color-scheme: dark;
+}
+.live-demo button {
+  background: #0866b9;
+  color: white;
+  border: 1px solid #ffffff50;
+}
+.live-demo button:hover:enabled {
+  background: #074a8a;
+}
+.live-demo .control-group {
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.live-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 12px;
+}
+.live-cards > *,
+.live-inspector details {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  padding: 16px;
+  border: 1px solid #8091aa50;
+  border-radius: 12px;
+  line-height: 1.75;
+}
+.live-cards label {
+  display: block;
+  cursor: pointer;
+}
+.live-cards label:has(:checked) {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+.live-cards a {
+  color: inherit;
+}
+.live-cards meter {
+  width: 53%;
+}
+.live-inspector {
+  max-height: 300px;
+  overflow: auto;
+}
+.live-inspector summary {
+  cursor: pointer;
+}
+.live-inspector pre {
+  white-space: pre-wrap;
+  font-size: 13px;
+}
+@media (max-width: 650px) {
+  .live-demo .sample-layout {
+    padding: 14px;
+  }
+  .live-demo input[type='text'] {
+    min-width: 0;
+  }
+}

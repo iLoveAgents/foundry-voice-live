@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.9.0] - 2026-12-30
+
+- Add GPT-Live typed turns, transcript events and delegated tools to the React SDK. Connect them to AG-UI with `useGptLiveAgentBinding`.
+- Add the interactive GPT-Live example with seven tools, a live inspector and an opt-in Azure browser test.
+- Upgrade the bridge to AG-UI 1.0.9. Use `@ag-ui/client@^1.0.9`, `zod@^4.6.6` and Voice Live React SDK 0.9.0 or later. Read `RUN_ERROR` correlation IDs from `event.metadata.threadId` and `event.metadata.runId`.
+- Resolve Zod to 4.6.7 in the workspace and fix the Node proxy's use of the initialized Application Insights client.
+
 ## [0.8.0] - 2026-12-30
 
 - React and Node proxy support managed GPT-Live v1 with full-duplex audio, assistant captions, mute, Responses delegation and final session usage.
