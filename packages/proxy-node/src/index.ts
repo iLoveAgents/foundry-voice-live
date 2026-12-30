@@ -21,7 +21,8 @@ import helmet from "helmet";
 import { WebSocket } from "ws";
 import dotenv from "dotenv";
 import { parse } from "url";
-import * as appInsights from "applicationinsights";
+// Read defaultClient from the CommonJS exports object because setup() sets it after import.
+import appInsights from "applicationinsights";
 import { DefaultAzureCredential } from "@azure/identity";
 import type {
   QueryParams,
